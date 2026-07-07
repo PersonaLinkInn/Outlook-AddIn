@@ -40,7 +40,11 @@ def mail_payload(test_mails):
 def test_health_ok_and_region(client):
     r = client.get("/health")
     assert r.status_code == 200
-    assert r.json() == {"status": "ok", "region": "germanywestcentral"}
+    body = r.json()
+    assert body["status"] == "ok"
+    assert body["region"] == "germanywestcentral"
+    # T13: /health macht den Wissensbasis-Zustand sichtbar ("ok (N Zeichen)"/"LEER").
+    assert body["wissensbasis"].startswith("ok (")
 
 
 def test_health_has_correlation_id_header(client):

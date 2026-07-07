@@ -22,8 +22,14 @@ import {
   escapeHtml,
 } from './render';
 import { renderTaskProposals, renderListOptions, renderTaskAuditEntry, taskFieldId } from './crmRender';
-import { ReleaseGate, type InsertSurface } from './fourEyes';
-import { TaskConfirmationGate } from './crmConfirm';
+import { ReleaseGate, type ApprovalRecord, type InsertSurface } from './fourEyes';
+import { TaskConfirmationGate, type TaskConfirmationRecord } from './crmConfirm';
+import {
+  AUDIT_KEY_APPROVALS,
+  AUDIT_KEY_CRM,
+  loadAuditLog,
+  saveAuditLog,
+} from './auditPersist';
 import { listTodoLists, createTodoTask, createSessionStore, type TodoList } from './taskGraph';
 import {
   mapCategorizeToCategory,
@@ -36,12 +42,20 @@ import { createRoamingStyleStore, normalizeStyleProfile } from './styleProfile';
 // --------------------------------------------------------------------------- //
 // Modul-Zustand
 // --------------------------------------------------------------------------- //
-const gate = new ReleaseGate();
+// T3: Vier-Augen-Protokolle ueberleben den Pane-Reload (hash-only, localStorage).
+// Restauriert wird NUR die Historie -- Freigaben/Bestaetigungen nie.
+const gate = new ReleaseGate(
+  loadAuditLog<ApprovalRecord>(AUDIT_KEY_APPROVALS),
+  (log) => saveAuditLog(AUDIT_KEY_APPROVALS, log)
+);
 let lastDraft: DraftResponse | null = null;
 let detectedSurface: InsertSurface = 'reply';
 
 // CRM (Phase 3): Bestaetigungs-Gate (No-Auto-Create) + reload-sicherer Dedupe-Store.
-const crmGate = new TaskConfirmationGate();
+const crmGate = new TaskConfirmationGate(
+  loadAuditLog<TaskConfirmationRecord>(AUDIT_KEY_CRM),
+  (log) => saveAuditLog(AUDIT_KEY_CRM, log)
+);
 const crmStore = createSessionStore();
 let todoLists: TodoList[] = [];
 

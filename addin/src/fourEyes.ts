@@ -58,7 +58,30 @@ export function contentHash(text: string): string {
 export class ReleaseGate {
   private pendingHash: string | null = null;
   private approval: ApprovalRecord | null = null;
-  private readonly auditLog: ApprovalRecord[] = [];
+  private readonly auditLog: ApprovalRecord[];
+  private readonly onLogChanged?: (log: readonly ApprovalRecord[]) => void;
+
+  /**
+   * @param initialLog   persistiertes Protokoll (T3, hash-only) -- wird form-
+   *                     validiert uebernommen. Stellt NUR die Historie wieder
+   *                     her; eine FREIGABE wird nie restauriert (pending/
+   *                     approval starten immer leer -> Invariante unveraendert).
+   * @param onLogChanged wird nach jedem neuen Protokoll-Eintrag mit einer
+   *                     Kopie des Logs aufgerufen (z. B. zum Persistieren).
+   */
+  constructor(
+    initialLog: readonly ApprovalRecord[] = [],
+    onLogChanged?: (log: readonly ApprovalRecord[]) => void
+  ) {
+    this.auditLog = (initialLog ?? []).filter(
+      (r) =>
+        !!r &&
+        typeof r.approver === 'string' &&
+        typeof r.timestampIso === 'string' &&
+        typeof r.draftHash === 'string'
+    );
+    this.onLogChanged = onLogChanged;
+  }
 
   /**
    * Setzt den aktuell zu pruefenden Entwurfstext. Widerruft eine bestehende
@@ -104,6 +127,7 @@ export class ReleaseGate {
     };
     this.approval = record;
     this.auditLog.push(record);
+    this.onLogChanged?.(this.getAuditLog());
     return record;
   }
 

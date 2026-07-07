@@ -3,6 +3,32 @@
 **Stand:** 2026-07-07 · **Rolle:** Project-Coordinator · **Pilot-Integration LÄUFT (zentral bereitgestellt)**
 *Diese Datei zuerst lesen. Sie überlebt `/compact` und Session-Wechsel.*
 
+## 🟢 STAND 2026-07-07 (4) — DEV LIVE + Schreibstil-Auto-Analyse (T15) gebaut
+
+**Dev-Redeploy ausgeführt & verifiziert:** Backend published (Function App listet jetzt
+`http_app_func` + `notifications_worker`), `/api/health` → `region=germanywestcentral` +
+`wissensbasis: ok (1849 Zeichen)`, `/api/docs` → 404 (in Azure aus), Webhook-Handshake echot.
+Frontend auf den EU-Static-Host hochgeladen (no-cache). **Alle Härtungen + Schreibstil-Backend live.**
+
+**NEU T15 — Button „Aus gesendeten E-Mails erstellen" (Einstellungen ⚙):**
+Erzeugt das Schreibstil-Profil automatisch aus den zuletzt gesendeten Mails.
+- **Fluss:** `acquireMailReadToken()` (Scope `Mail.Read`, inkrementelle Zustimmung) → Graph
+  `listSentMailSamples` (`/me/mailFolders/sentitems/messages`, Prefer text) → **Client-Anonymisierung**
+  `styleAnalysis.buildStyleSamples` (E-Mail/URL/Telefon + Empfänger-/Absendernamen → Platzhalter) →
+  `callStyleProfile` → Backend `/style-profile` → `engine/style.py::analyze_style` (EU-Engine) → Profil
+  in den Editor (kein Auto-Speichern; Nutzer klickt „Übernehmen").
+- **DSGVO:** Anonymisierung greift technisch VOR jedem Versand; Backend/Engine sehen nie Rohmails;
+  Prompt erzwingt zusätzlich Anonymität im Output; gespeichert wird nur das Profil. Damit innerhalb der
+  „nur synthetische/anonymisierte Mails"-Sperre.
+- **Neu:** `engine/style.py`, `backend` `/style-profile` + `StyleProfileRequest/Response`,
+  `addin/src/styleAnalysis.ts`, `auth.acquireMailReadToken`, `graphClient.listSentMailSamples`,
+  `backendClient.callStyleProfile`, UI-Button + Handler.
+- **Nachweis:** pytest **190/2** (neu `test_engine_style.py` 7 + Endpoint-Tests 4 + Contract-Paar),
+  addin `npm run proof` **9/9 Suiten** (neu `proof_styleanalysis.cjs`: Anonymisierung end-to-end +
+  Payload), UI-Proof grün (Hook `btnGenerateStyle`), Prod-Build sauber, Dev-Deploy live.
+- **🔒 Offen extern (E11):** delegierter Scope **`Mail.Read`** in der Add-in-Entra-App `79230494-…`
+  freigeben + Admin-Consent. Fehlt er, meldet der Button einen klaren Hinweis (manueller Weg bleibt).
+
 ## 🟢 STAND 2026-07-07 (3) — CODE-PAKET Pilot-Härtung ABGESCHLOSSEN (Git: 6 Commits, alles grün)
 
 **Projekt ist jetzt ein Git-Repo** (T12, Branch `main`, lokale Identity, `.gitignore` für

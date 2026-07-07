@@ -521,15 +521,17 @@
         <section class="settings-section">
           <p class="section-h">Schreibstil der KI-Antworten</p>
           <p class="subtitle">Persönliches Stilprofil (Anrede, Aufbau, Grußformel/Signatur, typische Formulierungen). Wirkt auf „KI-Antwort erzeugen" und „Verbessern".</p>
+          <button type="button" id="btnGenerateStyle" class="btn-hero">Aus gesendeten E-Mails erstellen</button>
+          <p class="subtitle compact">Liest deine zuletzt gesendeten E-Mails, anonymisiert sie im Add-in (Namen/Adressen/Telefon werden entfernt) und leitet daraus dein Stilprofil ab. Das Ergebnis erscheint unten zum Prüfen — gespeichert wird es erst mit „Übernehmen".</p>
           <label class="field-full">Stilprofil
-            <textarea id="setStyleProfile" rows="9" maxlength="4000" spellcheck="false" placeholder="z. B.:&#10;• Anrede: „Guten Tag Herr/Frau [Nachname],&quot; (Sie-Form)&#10;• Einstieg: Dank + kurzer Bezug auf das Anliegen&#10;• Hauptteil: kurze Sätze, ein Punkt pro Absatz&#10;• Abschluss: „Mit freundlichen Grüßen&quot; + Vorname Nachname&#10;• Bei Absagen: freundlich, immer mit Alternative&#10;• Typische Wendung: „Gerne melde ich mich, sobald …&quot;"></textarea>
+            <textarea id="setStyleProfile" rows="9" maxlength="4000" spellcheck="false" placeholder="Automatisch über „Aus gesendeten E-Mails erstellen&quot; befüllen — oder manuell, z. B.:&#10;• Anrede: „Guten Tag Herr/Frau [Nachname],&quot; (Sie-Form)&#10;• Einstieg: Dank + kurzer Bezug auf das Anliegen&#10;• Hauptteil: kurze Sätze, ein Punkt pro Absatz&#10;• Abschluss: „Mit freundlichen Grüßen&quot; + Vorname Nachname&#10;• Bei Absagen: freundlich, immer mit Alternative&#10;• Typische Wendung: „Gerne melde ich mich, sobald …&quot;"></textarea>
           </label>
           <div class="btn-row">
             <button type="button" id="btnApplyStyle">Übernehmen</button>
             <button type="button" id="btnResetStyle" class="secondary">Zurücksetzen</button>
           </div>
           <p class="fineprint" id="styleStatus"></p>
-          <p class="fineprint">So erzeugst du das Profil aus deinen echten Mails: Anleitung <code>docs/Schreibstil-Analyse-Prompt.md</code> (Analyse NUR mit vorher anonymisierten Mails). Bitte anonym pflegen — keine Klarnamen/Adressen Dritter. Das Profil prägt nur die Formulierung; Fakten kommen weiter aus der Wissensbasis, der Versand bleibt bei der Vier-Augen-Freigabe.</p>
+          <p class="fineprint">Manuelle Alternative: Anleitung <code>docs/Schreibstil-Analyse-Prompt.md</code>. Bitte anonym pflegen — keine Klarnamen/Adressen Dritter. Das Profil prägt nur die Formulierung; Fakten kommen weiter aus der Wissensbasis, der Versand bleibt bei der Vier-Augen-Freigabe.</p>
         </section>
         <section class="settings-section">
           <p class="section-h">Diagnose</p>

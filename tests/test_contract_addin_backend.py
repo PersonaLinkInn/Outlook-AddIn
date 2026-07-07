@@ -95,6 +95,9 @@ def _model_pairs():
         ("TaskItem", s.TaskItem, "TaskItem"),
         ("TasksRequest", s.TasksRequest, "TasksRequest"),
         ("TasksResponse", s.TasksResponse, "TasksResponse"),
+        # T15: Schreibstil-Analyse-Vertrag (samples optional sprache).
+        ("StyleProfileRequest", s.StyleProfileRequest, "StyleProfileRequest"),
+        ("StyleProfileResponse", s.StyleProfileResponse, "StyleProfileResponse"),
     ]
 
 

@@ -92,6 +92,18 @@ class TasksRequest(BaseModel):
     mail: MailIn
 
 
+class StyleProfileRequest(BaseModel):
+    """Erzeugt ein Schreibstil-Profil aus GESENDETEN Mails des Nutzers.
+
+    ``samples`` enthaelt AUSSCHLIESSLICH bereits client-seitig ANONYMISIERTE
+    Mail-Texte (Klarnamen/Adressen/Telefon entfernt) -- das Backend/die Engine
+    sehen nie ein rohes Postfach. Menge/Groesse gekappt (Datenminimierung).
+    """
+    model_config = ConfigDict(extra="forbid")
+    samples: List[str] = Field(min_length=1, max_length=40)
+    sprache: str = "de"
+
+
 # --------------------------------------------------------------------------- #
 # Responses (spiegeln die Rueckgabe-Dicts der Engine-Funktionen)
 # --------------------------------------------------------------------------- #
@@ -143,6 +155,12 @@ class TasksResponse(BaseModel):
     tasks: List[TaskItem] = []
     status: str = "stub"
     hinweis: str = ""
+
+
+class StyleProfileResponse(BaseModel):
+    ki_generiert: bool = True
+    stil_profil: str = ""                     # <= 4000 Zeichen (engine.style)
+    analysierte: int = 0                      # Anzahl ausgewerteter Mail-Proben
 
 
 class HealthResponse(BaseModel):

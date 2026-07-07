@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 import engine.categorize as ecat
 import engine.draft as edraft
+import engine.style as estyle
 import engine.summary as esummary
 import engine.tasks as etasks
 from backend.app import create_app
@@ -182,6 +183,44 @@ def test_tasks_stub(client, monkeypatch, mail_payload):
         assert task["titel"]                       # Pflichtfeld
         assert "quelle" in task                    # Grounding-Beleg
         assert task["zuweisung_vorschlag"] is None  # MVP: keine KI-Zuweisung
+
+
+# --------------------------------------------------------------------------- #
+# /style-profile (T15: Schreibstil aus gesendeten Mails; LLM gemockt)
+# --------------------------------------------------------------------------- #
+def fake_llm_style(cfg, system, user_msg, max_tokens=1200, timeout=90):
+    return '{"stil_profil": "- Anrede: Hallo [Name]\\n- Abschluss: Beste Gruesse"}'
+
+
+def test_style_profile_ok(client, monkeypatch):
+    monkeypatch.setattr(estyle, "llm_complete", fake_llm_style)
+    r = client.post("/style-profile", json={
+        "samples": ["Hallo, anbei das Angebot. Beste Gruesse", "Danke fuer Ihre Anfrage."],
+        "sprache": "de"})
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["ki_generiert"] is True
+    assert d["analysierte"] == 2
+    assert "Beste Gruesse" in d["stil_profil"]
+
+
+def test_style_profile_empty_samples_422(client):
+    """min_length=1 auf samples -> leere Liste ist 422 (kein LLM-Call)."""
+    r = client.post("/style-profile", json={"samples": [], "sprache": "de"})
+    assert r.status_code == 422
+    assert r.json()["error"]["code"] == "invalid_request"
+
+
+def test_style_profile_too_many_samples_422(client):
+    """max_length=40 auf samples -> 41 Proben werden abgelehnt (Datenminimierung)."""
+    r = client.post("/style-profile", json={"samples": ["x"] * 41})
+    assert r.status_code == 422
+
+
+def test_style_profile_unknown_field_forbidden_422(client):
+    r = client.post("/style-profile", json={
+        "samples": ["x"], "postfach": "leak@example.com"})
+    assert r.status_code == 422
 
 
 # --------------------------------------------------------------------------- #

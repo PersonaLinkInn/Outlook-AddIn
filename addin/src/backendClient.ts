@@ -127,6 +127,22 @@ export interface TasksResponse {
   hinweis: string;
 }
 
+// --- /style-profile (T15) ----------------------------------------------------
+// Spiegel von backend/schemas.py StyleProfileRequest/StyleProfileResponse.
+// `samples` = bereits client-seitig ANONYMISIERTE gesendete Mail-Texte
+// (styleAnalysis.ts). Das Backend/die Engine sehen nie ein rohes Postfach.
+
+export interface StyleProfileRequest {
+  samples: string[];
+  sprache?: string;
+}
+
+export interface StyleProfileResponse {
+  ki_generiert: boolean;
+  stil_profil: string;
+  analysierte: number;
+}
+
 /** Testbarkeit: erlaubt Injektion von fetch und der Token-Beschaffung in Proofs. */
 export interface BackendDeps {
   fetchImpl?: typeof fetch;
@@ -307,6 +323,18 @@ export function callSummary(req: SummaryRequest, deps?: BackendDeps): Promise<Su
  */
 export function callTasks(req: TasksRequest, deps?: BackendDeps): Promise<TasksResponse> {
   return postJson<TasksRequest, TasksResponse>('/tasks', req, deps);
+}
+
+/**
+ * Ruft `POST /style-profile` (T15): anonymisierte gesendete Mails rein ->
+ * Schreibstil-Profil raus. Identischer Auth-Pfad wie /draft. Sendet NUR die
+ * bereits anonymisierten `samples` (nie Rohmails).
+ */
+export function callStyleProfile(
+  req: StyleProfileRequest,
+  deps?: BackendDeps
+): Promise<StyleProfileResponse> {
+  return postJson<StyleProfileRequest, StyleProfileResponse>('/style-profile', req, deps);
 }
 
 export { BackendError };

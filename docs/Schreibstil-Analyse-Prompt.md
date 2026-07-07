@@ -74,6 +74,26 @@ die sich ueber mehrere E-Mails wiederholen, gegenueber Einzelfaellen.
 
 ---
 
+## ⚡ Automatischer Weg (Ein-Klick, seit 2026-07-07)
+
+Es gibt jetzt in den Add-in-Einstellungen (⚙) den Button **„Aus gesendeten E-Mails erstellen"**.
+Er nimmt dir Schritt 1–4 ab:
+1. liest deine zuletzt gesendeten Mails via Microsoft Graph (`Mail.Read`, „Gesendete Elemente"),
+2. **anonymisiert sie im Add-in** (E-Mail-Adressen, Telefonnummern, URLs und Empfänger-/Absender-Namen
+   → Platzhalter) — erst danach verlässt etwas den Client,
+3. schickt nur die anonymen Proben an die EU-Engine (`POST /style-profile`),
+4. schreibt das Ergebnis in das Stilprofil-Feld. Du prüfst und klickst **„Übernehmen"** (kein Auto-Speichern).
+
+**Voraussetzung (extern, einmalig):** Der delegierte Scope **`Mail.Read`** muss in der Add-in-Entra-App
+`79230494-…` freigegeben und — je nach Tenant-Policy — per **Admin-Consent** bestätigt sein
+(`docs/Entra-App-Setup.md`). Fehlt er, meldet der Button einen klaren Hinweis, und du nutzt den manuellen
+Weg unten. Die „nur synthetische/anonymisierte Mails"-Sperre bleibt gewahrt, weil die Anonymisierung
+technisch **vor** dem Versand greift (`addin/src/styleAnalysis.ts`).
+
+---
+
+## Manueller Weg (Fallback / ohne Mail.Read)
+
 ## Wichtige Grenzen (bewusst so gebaut)
 
 - Das Profil **prägt nur die Formulierung**. Fakten/Preise/Fristen im Profil werden von der
@@ -81,6 +101,5 @@ die sich ueber mehrere E-Mails wiederholen, gegenueber Einzelfaellen.
   Preis- und Dringlichkeits-Guardrails gelten unverändert.
 - Gespeichert wird das Profil in den **Postfach-RoamingSettings** (roamt über alle
   Outlook-Clients) + localStorage-Fallback — **kein Mail-Inhalt**, darum anonym pflegen.
-- **Automatisierte Analyse direkt aus dem Postfach** (Graph `Mail.Read` auf „Gesendete
-  Elemente") ist bewusst NICHT gebaut: neuer delegierter Scope + Admin-Consent + DSGVO-Bewertung
-  nötig → Pilot-Restliste T15. Bis dahin läuft die Analyse manuell wie oben.
+- Die **automatische Analyse** anonymisiert client-seitig und lädt nie Rohmails ins Backend; das
+  gespeicherte Artefakt ist ausschließlich das Stilprofil (Muster), nie eine Kopie der Mails.

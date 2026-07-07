@@ -71,6 +71,7 @@ require.cache[authResolved] = {
   exports: {
     testGraph: async () => 'FAKE_GRAPH_JSON',
     acquireGraphToken: async () => 'FAKE_GRAPH_TOKEN_A',
+    acquireMailReadToken: async () => 'FAKE_MAILREAD_TOKEN',
     getBackendToken: async () => 'FAKE_BACKEND_TOKEN_B',
   },
 };
@@ -94,6 +95,8 @@ const STATIC_IDS = [
   'brandCompany', 'brandLogoImg',
   // Schreibstil-Profil (2026-07-07, von taskpane.ts verdrahtet):
   'setStyleProfile', 'btnApplyStyle', 'btnResetStyle', 'styleStatus',
+  // Schreibstil aus gesendeten Mails (T15):
+  'btnGenerateStyle',
 ];
 
 let els = {};

@@ -43,6 +43,10 @@ Dieses Dokument ist die Referenz für `graph-integrator` (Spike A).
 - [x] `User.Read`, `Tasks.ReadWrite`, `openid`, `profile`, `email`, `offline_access` (+ optional `Tasks.ReadWrite.Shared`)
 - [x] Grant admin consent (erteilt 2026-06-25)
 - [x] Entfernt: `EmailAuthenticationMethod.*` („UserAuthMethod-Email") — Liste sauber (7 Scopes)
+- [ ] **NEU (T15, Schreibstil-Auto-Analyse, E11):** delegierten Scope **`Mail.Read`** hinzufügen +
+  Admin-Consent erteilen. NUR für den Setup-Button „Aus gesendeten E-Mails erstellen"; der Scope wird
+  im Add-in **inkrementell** (erst beim Klick) angefragt (`auth.acquireMailReadToken`). Kein
+  Application-Permission, kein OBO. Ohne diesen Scope meldet der Button einen Hinweis (manueller Weg greift).
 - **Guardrail:** NUR die obigen Scopes — KEINE Authentication-Method- oder mandantenweiten Scopes (Least-Privilege, DSGVO-Datenminimierung).
 
 **D — Token/Backend (nur bei OBO)**

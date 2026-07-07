@@ -26,8 +26,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from engine import (analyze_and_draft, categorize_mail, extract_tasks,
-                    summarize_thread)
+from engine import (analyze_and_draft, analyze_style, categorize_mail,
+                    extract_tasks, summarize_thread)
 
 from .notifications import (accept_notifications, build_validation_response,
                             process_all, serialize_notification)
@@ -38,8 +38,9 @@ from .config import Settings, load_settings
 from .errors import ApiError, error_response
 from .knowledge import load_knowledge
 from .schemas import (CategorizeRequest, CategorizeResponse, DraftRequest,
-                      DraftResponse, HealthResponse, Mode, SummaryRequest,
-                      SummaryResponse, TasksRequest, TasksResponse)
+                      DraftResponse, HealthResponse, Mode, StyleProfileRequest,
+                      StyleProfileResponse, SummaryRequest, SummaryResponse,
+                      TasksRequest, TasksResponse)
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("backend")
@@ -342,6 +343,19 @@ def create_app(settings: Settings | None = None,
         cid = request.state.correlation_id
         return call_engine(cid, extract_tasks, current_engine_cfg(),
                            req.mail.von, req.mail.betreff, req.mail.body)
+
+    @app.post("/style-profile", response_model=StyleProfileResponse)
+    def style_profile(req: StyleProfileRequest, request: Request):
+        """Erzeugt ein Schreibstil-Profil aus GESENDETEN Mails des Nutzers.
+
+        Bekommt NUR bereits client-seitig anonymisierte Textproben (DSGVO).
+        Wie /draft: das Profil wirkt spaeter reine Formulierung, nie als Fakten.
+        KEIN Mail-Inhalt wird geloggt (nur die Anzahl der Proben).
+        """
+        cid = request.state.correlation_id
+        log.info("style-profile: %d Proben cid=%s", len(req.samples), cid)
+        return call_engine(cid, analyze_style, current_engine_cfg(),
+                           req.samples, req.sprache)
 
     return app
 

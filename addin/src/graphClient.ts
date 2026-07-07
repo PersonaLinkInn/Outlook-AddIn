@@ -18,6 +18,8 @@ export interface GraphRequestOptions {
   maxRetries?: number;
   /** Basis-Backoff in ms, wenn kein `Retry-After` vorliegt. Default 1000. */
   baseBackoffMs?: number;
+  /** Zusaetzliche Request-Header (z. B. `Prefer`). Token bleibt im Authorization-Header. */
+  extraHeaders?: Record<string, string>;
 }
 
 const DEFAULT_MAX_RETRIES = 3;
@@ -80,7 +82,10 @@ async function graphRequest(
   // Absolute URL (z. B. @odata.nextLink) unveraendert nutzen, sonst Basis voranstellen.
   const url = /^https?:\/\//i.test(pathOrUrl) ? pathOrUrl : `${GRAPH_BASE}${pathOrUrl}`;
 
-  const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${token}`,
+    ...(opts.extraHeaders ?? {}),
+  };
   let payload: string | undefined;
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
@@ -162,4 +167,44 @@ export async function testGetMe(token: string) {
 
 export async function testGetTodoLists(token: string) {
   return graphGet<{ value: Array<{ displayName: string; id: string }> }>(token, '/me/todo/lists');
+}
+
+// --------------------------------------------------------------------------- //
+// Schreibstil-Analyse (T15): gesendete Mails des Nutzers lesen (Scope Mail.Read).
+// Nur zur einmaligen Profil-Erstellung; die Rohmails werden client-seitig
+// anonymisiert (styleAnalysis.ts) und NIE persistiert.
+// --------------------------------------------------------------------------- //
+export interface GraphRecipient {
+  emailAddress?: { name?: string; address?: string };
+}
+
+export interface SentMailMessage {
+  subject?: string;
+  body?: { contentType?: string; content?: string };
+  from?: GraphRecipient;
+  toRecipients?: GraphRecipient[];
+}
+
+/**
+ * Liest die letzten `count` gesendeten Mails (Betreff + Text-Body + Empfaenger-
+ * Namen fuer die Anonymisierung). `Prefer: outlook.body-content-type="text"`
+ * liefert reinen Text statt HTML. Token muss Scope `Mail.Read` tragen.
+ */
+export async function listSentMailSamples(
+  token: string,
+  count = 25,
+  opts?: GraphRequestOptions
+): Promise<SentMailMessage[]> {
+  const top = Math.max(1, Math.min(50, count));
+  const path =
+    `/me/mailFolders/sentitems/messages` +
+    `?$top=${top}&$select=subject,body,from,toRecipients&$orderby=sentDateTime desc`;
+  const res = await graphGet<{ value?: SentMailMessage[] }>(token, path, {
+    ...opts,
+    extraHeaders: {
+      Prefer: 'outlook.body-content-type="text"',
+      ...(opts?.extraHeaders ?? {}),
+    },
+  });
+  return res.value ?? [];
 }

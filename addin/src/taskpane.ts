@@ -1,10 +1,11 @@
 /// <reference types="@types/office-js" />
-import { testGraph, acquireGraphToken } from './auth';
+import { testGraph, acquireGraphToken, acquireMailReadToken } from './auth';
 import {
   callDraft,
   callCategorize,
   callSummary,
   callTasks,
+  callStyleProfile,
   warmupBackend,
   type DraftResponse,
   type DraftVariant,
@@ -14,6 +15,8 @@ import {
   type Laenge,
   type Mode,
 } from './backendClient';
+import { listSentMailSamples } from './graphClient';
+import { buildStyleSamples, MAX_SAMPLES } from './styleAnalysis';
 import {
   buildKiBadge,
   buildCategoryBadge,
@@ -563,6 +566,57 @@ function initStyleSettings(): void {
     reflectStyleStatus();
     setStatus('Schreibstil-Profil entfernt — Standard-Stil aktiv.');
   });
+
+  // T15: Profil automatisch aus gesendeten Mails erstellen.
+  $('btnGenerateStyle').addEventListener('click', () => onGenerateStyleFromSent(ta));
+}
+
+/**
+ * Erstellt das Stilprofil AUTOMATISCH aus den zuletzt gesendeten Mails (T15):
+ * Graph liest die „Gesendeten Elemente" (Scope Mail.Read) -> die Rohmails werden
+ * CLIENT-SEITIG anonymisiert (styleAnalysis) -> nur die anonymen Proben gehen an
+ * die EU-Engine -> das zurueckgegebene Profil landet im Editor (noch NICHT
+ * gespeichert; der Nutzer prueft und klickt „Übernehmen"). Kein Auto-Speichern.
+ */
+async function onGenerateStyleFromSent(ta: HTMLTextAreaElement): Promise<void> {
+  setError('');
+  const btn = $('btnGenerateStyle') as HTMLButtonElement;
+  btn.disabled = true;
+  try {
+    setStatus('Lese gesendete E-Mails (einmalige Freigabe fuer Postfach-Lesezugriff moeglich) …');
+    const token = await acquireMailReadToken();
+    const messages = await listSentMailSamples(token, MAX_SAMPLES);
+    // Anonymisierung VOR jeglichem Versand ans Backend (DSGVO).
+    const samples = buildStyleSamples(messages);
+    if (!samples.length) {
+      setError('Keine auswertbaren gesendeten E-Mails gefunden. Bitte manuell ein Profil eintragen.');
+      return;
+    }
+    setStatus(`Analysiere ${samples.length} anonymisierte gesendete E-Mail(s) (KI) …`);
+    const resp = await callStyleProfile({
+      samples,
+      sprache: ($('optSprache') as HTMLSelectElement).value,
+    });
+    const profil = normalizeStyleProfile(resp.stil_profil);
+    if (!profil) {
+      setError('Die KI konnte kein Stilprofil ableiten. Bitte manuell eintragen.');
+      return;
+    }
+    ta.value = profil;
+    setStatus(
+      `Stilprofil aus ${resp.analysierte} gesendeten E-Mail(s) erstellt. ` +
+        'Bitte pruefen und mit „Übernehmen" speichern.'
+    );
+  } catch (e) {
+    const m = (e as Error).message ?? String(e);
+    setError(
+      `Schreibstil-Analyse fehlgeschlagen: ${m}. ` +
+        'Falls der Postfach-Lesezugriff (Mail.Read) fehlt, muss ihn ggf. der ' +
+        'Administrator freigeben. Alternativ manuell ein Profil eintragen.'
+    );
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 // --------------------------------------------------------------------------- //

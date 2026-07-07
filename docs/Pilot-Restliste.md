@@ -33,7 +33,7 @@ Reihenfolge-Empfehlung: **T1/E1 → E2/E4 → T2 → T8 (Pilot-Deploy)**; T9/T10
 | T12 | **Versionskontrolle einrichten:** `Outlook-Add-In EmailAssistant/` ist KEIN Git-Repo (nur OneDrive-Sync) — vor Pilot `git init` + Erstcommit (Worktree außerhalb OneDrive erwägen). | Pre-Pilot | Review 2026-07-07 |
 | T13 | Restliche MINOR-Funde Backend-Review 2026-07-07 (nicht blockierend): Key-Vault-Fehler nicht als `""` cachen (`config.py`), `LLM_TIMEOUT` durchreichen oder entfernen, 429-Backoff der Engine kürzen (Functions-Timeout), `anthropic`-Zeile aus `engine/requirements.txt`, Wissensbasis-Pfad im Deploy-Layout (`/draft` läuft sonst mit leerer KB → `KNOWLEDGE_PATH` setzen oder KB ins Staging). | Backlog | Review 2026-07-07 |
 | T14 | Tote Dateien entscheiden: `addin/src/eventCategorizeRuntime.ts` + `eventhandler.html` (Client-Event existiert nicht) → löschen oder als Referenz markiert lassen. | Backlog | Review 2026-07-07 |
-| T15 | **Automatisierte Stilprofil-Analyse aus dem Postfach** (Graph `Mail.Read` delegiert auf „Gesendete Elemente" → Analyse-Endpoint): optionaler Ausbau des Schreibstil-Features vom 2026-07-07. Braucht neuen Scope + Admin-Consent + DSGVO-Bewertung (Mails Dritter!). Bis dahin: manueller Weg per `docs/Schreibstil-Analyse-Prompt.md`. | Feature-Gate | Schreibstil-Slice 2026-07-07 |
+| T15 | **Automatisierte Stilprofil-Analyse aus dem Postfach** — ✅ GEBAUT + proof-grün (2026-07-07): Button „Aus gesendeten E-Mails erstellen" (Graph `Mail.Read` → Client-Anonymisierung → `POST /style-profile` → EU-Engine). **Offen als externer Schritt (E11):** delegierter Scope `Mail.Read` in Add-in-Entra-App `79230494-…` freigeben + Admin-Consent; ohne ihn meldet der Button einen Hinweis und der manuelle Weg greift. DSGVO gewahrt: Anonymisierung technisch vor Versand (`styleAnalysis.ts`). | Feature (E11-gated) | Schreibstil-Slice 2026-07-07 |
 
 ## B) Extern — Recht / Mensch / Fremd-Admin
 
@@ -49,6 +49,7 @@ Reihenfolge-Empfehlung: **T1/E1 → E2/E4 → T2 → T8 (Pilot-Deploy)**; T9/T10
 | E8 | **Pilotfirma + Key-User + KPIs formal fixieren** — Phase-0-DoD, nie dokumentiert erfüllt. | Projektplan Phase 0 |
 | E9 | **M365-Admin der Pilotfirma** für zentrale Bereitstellung im Pilot-Tenant (Classic/Mac). | Add-in-Kompatibilitaet |
 | E10 | Zentrale Bereitstellung **auf Test-Gruppe beschränkt halten**, bis T1/E1 + E2 stehen. | SESSION-HANDOFF Gates |
+| E11 | **Admin-Consent `Mail.Read`** (delegiert) für die automatische Schreibstil-Analyse (T15). Nur dieser eine Scope, nur für den Setup-Button; kein Application-Permission. | Schreibstil-Slice 2026-07-07 |
 
 ---
 

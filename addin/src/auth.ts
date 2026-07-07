@@ -27,6 +27,14 @@ const LOGIN_SCOPES = [
   'offline_access',
 ];
 
+// Zusatz-Scope NUR fuer die Schreibstil-Analyse aus gesendeten Mails (T15).
+// Bewusst getrennt von LOGIN_SCOPES: der Lesezugriff auf das Postfach wird per
+// INKREMENTELLER Zustimmung erst dann angefragt, wenn der Nutzer den Button
+// wirklich drueckt -- der CRM-/Draft-Pfad braucht Mail.Read nie.
+// EXTERN (Entra/Admin): 'Mail.Read' (delegiert) muss in der Add-in-App
+// 79230494-... freigegeben + (org-abhaengig) Admin-Consent erteilt sein.
+const MAIL_READ_SCOPES = ['Mail.Read', 'openid', 'profile', 'offline_access'];
+
 let msalInstance: IPublicClientApplication | null = null;
 
 /**
@@ -56,9 +64,9 @@ async function getMsalInstance(): Promise<IPublicClientApplication> {
   return msalInstance;
 }
 
-async function acquireToken(): Promise<string> {
+async function acquireToken(scopes: string[] = LOGIN_SCOPES): Promise<string> {
   const pca = await getMsalInstance();
-  const tokenRequest = { scopes: LOGIN_SCOPES };
+  const tokenRequest = { scopes };
 
   // NAA: try silent first (broker handles it transparently in supported hosts)
   try {
@@ -96,6 +104,18 @@ async function acquireToken(): Promise<string> {
  */
 export async function acquireGraphToken(): Promise<string> {
   return acquireToken();
+}
+
+/**
+ * Graph-Token mit Scope `Mail.Read` — NUR fuer die Schreibstil-Analyse aus
+ * gesendeten Mails (T15). Getrennter Acquire mit inkrementeller Zustimmung:
+ * der Broker fragt `Mail.Read` erst beim tatsaechlichen Button-Klick an, nicht
+ * beim normalen Add-in-Start. Gleiche NAA-Fallback-Kette wie der Lesepfad.
+ * Das Token geht ausschliesslich an Microsoft Graph (Audience Graph), NIE ans
+ * Backend, und wird nicht geloggt/persistiert.
+ */
+export async function acquireMailReadToken(): Promise<string> {
+  return acquireToken(MAIL_READ_SCOPES);
 }
 
 /**

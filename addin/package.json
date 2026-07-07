@@ -7,7 +7,7 @@
     "start": "node scripts/build-manifest.cjs && webpack serve --mode development",
     "build": "node scripts/build-manifest.cjs && webpack --mode production",
     "typecheck": "tsc --noEmit",
-    "proof": "tsc --outDir dist-test && node test/proof_addin.cjs && node test/proof_crmtasks.cjs && node test/proof_taskgraph.cjs && node test/proof_assign.cjs && node test/proof_manifest.cjs && node test/proof_eventcategorize.cjs && node test/proof_styleprofile.cjs && node test/proof_auditpersist.cjs && node test/proof_styleanalysis.cjs"
+    "proof": "tsc --outDir dist-test && node test/proof_addin.cjs && node test/proof_crmtasks.cjs && node test/proof_taskgraph.cjs && node test/proof_assign.cjs && node test/proof_manifest.cjs && node test/proof_eventcategorize.cjs && node test/proof_styleprofile.cjs && node test/proof_auditpersist.cjs && node test/proof_styleanalysis.cjs && node test/proof_signature.cjs"
   },
   "dependencies": {
     "@azure/msal-browser": "^3.27.0",

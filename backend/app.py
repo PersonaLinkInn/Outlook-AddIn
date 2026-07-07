@@ -280,7 +280,8 @@ def create_app(settings: Settings | None = None,
             ton=req.options.ton.value, laenge=req.options.laenge.value,
             sprache=req.options.sprache, varianten=req.options.varianten,
             mode=req.options.mode.value, nutzer_text=req.nutzer_text or "",
-            stil_profil=req.stil_profil or "")
+            stil_profil=req.stil_profil or "",
+            signatur_vorhanden=req.signatur_vorhanden)
 
     @app.post("/summary", response_model=SummaryResponse)
     def summary(req: SummaryRequest, request: Request):

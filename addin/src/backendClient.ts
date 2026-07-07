@@ -45,6 +45,8 @@ export interface DraftRequest {
   nutzer_text?: string; // Pflicht-Quelle fuer mode=improve
   /** Schreibstil-Profil (Einstellung, anonymisiert) -- wirkt nur auf die Formulierung. */
   stil_profil?: string;
+  /** True, wenn das Add-in eine echte Signatur anhaengt -> Engine erzeugt keinen eigenen Abschluss. */
+  signatur_vorhanden?: boolean;
 }
 
 export interface DraftVariant {

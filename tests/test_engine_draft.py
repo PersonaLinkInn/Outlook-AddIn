@@ -194,6 +194,28 @@ def test_stil_profil_empty_or_whitespace_is_ignored(monkeypatch):
     assert "STILPROFIL" not in seen["system"]
 
 
+# --------------------------------------------------------------------------- #
+# Signatur (2026-07-07): Entwurf uebernimmt IMMER die bestehende Signatur ->
+# Engine erzeugt dann KEINEN eigenen Abschluss (kein Doppel).
+# --------------------------------------------------------------------------- #
+def test_reply_with_signature_suppresses_own_closing(monkeypatch):
+    fake, seen = recording_fake(REPLY_PAYLOAD)
+    monkeypatch.setattr(edraft, "llm_complete", fake)
+    analyze_and_draft({}, KB, "k@x.de", "Anfrage", "Body", signatur_vorhanden=True)
+    assert "SIGNATUR (VERBINDLICH)" in seen["system"]
+    assert "KEINE Grussformel" in seen["system"]
+    # Das JSON-Format verlangt einen Text OHNE Abschluss/Signatur.
+    assert "OHNE Grussformel/Signatur" in seen["system"]
+
+
+def test_reply_without_signature_keeps_full_text(monkeypatch):
+    fake, seen = recording_fake(REPLY_PAYLOAD)
+    monkeypatch.setattr(edraft, "llm_complete", fake)
+    analyze_and_draft({}, KB, "k@x.de", "Anfrage", "Body")
+    assert "SIGNATUR (VERBINDLICH)" not in seen["system"]
+    assert "inkl. Anrede und Signatur" in seen["system"]
+
+
 def test_token_budget_scales_with_length_and_variants(monkeypatch):
     """laenge='lang' + mehr Varianten -> groesseres max_tokens (gedeckelt)."""
     fake, seen = recording_fake(REPLY_PAYLOAD)

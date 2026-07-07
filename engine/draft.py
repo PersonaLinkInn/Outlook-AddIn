@@ -78,8 +78,24 @@ def _stil_block(stil_profil):
     )
 
 
+def _signatur_hinweis(signatur_vorhanden):
+    """Wenn der Client eine echte Nutzer-Signatur ANHAENGT (immer die bisherige
+    Formatierung/Signatur uebernehmen), darf der Entwurf KEINEN eigenen Abschluss
+    erfinden -- sonst stuenden zwei Grussformeln/Namen untereinander."""
+    if not signatur_vorhanden:
+        return ""
+    return (
+        "\nSIGNATUR (VERBINDLICH): Der Nutzer haengt seine EIGENE, bestehende "
+        "Grussformel + Signatur automatisch an. Beende den Antworttext daher mit "
+        "dem letzten INHALTLICHEN Satz. Schreibe KEINE Grussformel (kein 'Mit "
+        "freundlichen Gruessen' o. ae.), KEINEN Namen und KEINE Signatur ans Ende "
+        "-- auch nicht, wenn das Stilprofil einen Abschluss vorgibt. Nur der "
+        "Anrede-/Einstiegsteil und der Hauptteil kommen von dir.\n"
+    )
+
+
 def _build_reply_system(knowledge, ton, laenge, sprache, varianten,
-                        stil_profil=""):
+                        stil_profil="", signatur_vorhanden=False):
     return (
         "Du bist der E-Mail-Assistent eines deutschen Solar-/Photovoltaik-"
         "Fachbetriebs. Deine einzige Faktenquelle ist die folgende WISSENSBASIS. "
@@ -88,14 +104,19 @@ def _build_reply_system(knowledge, ton, laenge, sprache, varianten,
         "persoenliches Gespraech oder bitte um die fehlenden Angaben.\n\n"
         + GUARDRAILS +
         "\n=== WISSENSBASIS ===\n" + knowledge + "\n=== ENDE WISSENSBASIS ===\n"
-        + _stil_block(stil_profil) +
+        + _stil_block(stil_profil)
+        + _signatur_hinweis(signatur_vorhanden) +
         "\nAntworte AUSSCHLIESSLICH mit gueltigem JSON, ohne Markdown, in genau "
         "diesem Format:\n"
         '{"kategorie": "erstanfrage|bestandskunde|reklamation|lieferant|spam|sonstiges",'
         '"dringlichkeit": "hoch|normal|niedrig",'
         '"antwort_noetig": true,'
         '"zusammenfassung": ["Stichpunkt 1", "Stichpunkt 2"],'
-        '"varianten": [{"betreff": "Betreffzeile", "antwort": "Vollstaendiger E-Mail-Text inkl. Anrede und Signatur"}]}\n'
+        + ('"varianten": [{"betreff": "Betreffzeile", "antwort": "E-Mail-Text mit '
+           'Anrede und Hauptteil, OHNE Grussformel/Signatur am Ende"}]}\n'
+           if signatur_vorhanden
+           else '"varianten": [{"betreff": "Betreffzeile", "antwort": "Vollstaendiger '
+                'E-Mail-Text inkl. Anrede und Signatur"}]}\n') +
         f"Erzeuge GENAU {varianten} Variante(n) im Feld 'varianten' -- jede "
         "eigenstaendig formuliert (andere Wortwahl/Struktur), aber inhaltlich "
         "gleichwertig und an dieselben Guardrails gebunden.\n"
@@ -154,7 +175,7 @@ def _normalize_varianten(parsed):
 def analyze_and_draft(cfg, knowledge, sender, subject, body,
                       ton="sachlich", laenge="mittel", sprache="de",
                       varianten=1, mode="reply", nutzer_text="",
-                      stil_profil=""):
+                      stil_profil="", signatur_vorhanden=False):
     """Erzeugt Antwortentwuerfe (mode='reply') oder glaettet ``nutzer_text``
     (mode='improve').
 
@@ -201,7 +222,8 @@ def analyze_and_draft(cfg, knowledge, sender, subject, body,
     else:
         knowledge = retrieve_context(cfg, knowledge, f"{subject}\n{body}")
         system = _build_reply_system(knowledge, ton, laenge, sprache, varianten,
-                                     stil_profil=stil_profil)
+                                     stil_profil=stil_profil,
+                                     signatur_vorhanden=bool(signatur_vorhanden))
         user_msg = (f"Eingegangene E-Mail:\nVon: {sender}\nBetreff: {subject}\n\n"
                     f"{str(body)[:6000]}")
         text = llm_complete(cfg, system, user_msg, max_tokens=max_tokens)

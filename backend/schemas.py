@@ -73,6 +73,10 @@ class DraftRequest(BaseModel):
     # Wirkt in der Engine NUR auf die Formulierung (Anrede/Wortwahl/Abschluss),
     # nie als Faktenquelle. Limit muss zu engine.draft.STIL_PROFIL_MAX_CHARS passen.
     stil_profil: Optional[str] = Field(default=None, max_length=6000)
+    # True, wenn das Add-in eine echte Nutzer-Signatur ANHAENGT (immer die
+    # bestehende Signatur uebernehmen). Dann erzeugt die Engine KEINEN eigenen
+    # Abschluss/keine Signatur (verhindert doppelte Grussformel).
+    signatur_vorhanden: bool = False
 
 
 class SummaryRequest(BaseModel):

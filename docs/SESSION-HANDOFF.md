@@ -3,6 +3,27 @@
 **Stand:** 2026-07-07 · **Rolle:** Project-Coordinator · **Pilot-Integration LÄUFT (zentral bereitgestellt)**
 *Diese Datei zuerst lesen. Sie überlebt `/compact` und Session-Wechsel.*
 
+## 🟢 STAND 2026-07-07 (5) — KI-Entwurf übernimmt IMMER Signatur + Formatierung
+
+**Neu (Nutzer-Wunsch):** Der KI-Entwurf trägt jetzt immer die bestehende **Signatur** und behält die
+**Formatierung** bei.
+- **Signatur-Setting** (⚙ → „Signatur"): roamt mit dem Postfach (`signature.ts`, RoamingSettings +
+  localStorage). Wird **verbatim an jeden Entwurf angehängt** (`appendSignature`) und unter der
+  Vier-Augen-Freigabe mitgeprüft (Signatur ist Teil des freigegebenen Textes → ReleaseGate-Hash deckt sie).
+- **Kein Doppel-Abschluss:** Ist eine Signatur gesetzt, sendet das Add-in `signatur_vorhanden=true` an
+  `/draft`; die Engine erzeugt dann KEINE eigene Grußformel/Signatur (`engine/draft.py::_signatur_hinweis`)
+  — der reale Abschluss kommt allein aus der hinterlegten Signatur.
+- **Verbessern-Pfad sauber:** vor „Verbessern" wird die Signatur abgetrennt (`stripSignature`), die KI
+  überarbeitet nur den Rumpf, danach wird die Signatur wieder angehängt (nie umformuliert).
+- **Auto-Vorschlag:** „Aus gesendeten E-Mails erstellen" (T15) füllt zusätzlich einen Signatur-Vorschlag
+  aus den ROH-Mails (`extractSignatureFromSent`, client-seitig, vor Anonymisierung, nie versendet).
+- **Formatierung:** zitiertes Original behält Outlooks Formatierung (unveränderter displayReplyForm-Pfad);
+  Signatur-Zeilen bleiben erhalten. Der finale Look ist im echten Outlook-Klick zu bestätigen (User-Schritt).
+- **Verträge:** `DraftRequest.signatur_vorhanden` (Python bool ↔ TS optional, Contract-Test deckt es).
+- **Nachweis:** pytest **192/2** (2 neue Draft-Tests), addin **10/10 Suiten** (neu `proof_signature.cjs`:
+  Store/Extraktion/append/strip/Payload), UI-Proof Sektion **N1–N7** (Signatur angehängt + Flag + Reset),
+  Prod-Build sauber. **Live nach Redeploy** (Backend + Frontend).
+
 ## 🟢 STAND 2026-07-07 (4) — DEV LIVE + Schreibstil-Auto-Analyse (T15) gebaut
 
 **Dev-Redeploy ausgeführt & verifiziert:** Backend published (Function App listet jetzt

@@ -18,6 +18,13 @@ import {
 import { listSentMailSamples } from './graphClient';
 import { buildStyleSamples, MAX_SAMPLES } from './styleAnalysis';
 import {
+  createRoamingSignatureStore,
+  normalizeSignature,
+  appendSignature,
+  stripSignature,
+  extractSignatureFromSent,
+} from './signature';
+import {
   buildKiBadge,
   buildCategoryBadge,
   renderVariantsList,
@@ -66,6 +73,12 @@ let todoLists: TodoList[] = [];
 // jeder /draft-Anfrage mitgesendet und wirkt in der Engine NUR auf die Formulierung.
 const styleStore = createRoamingStyleStore();
 let styleProfile = '';
+
+// Signatur (2026-07-07): der KI-Entwurf uebernimmt IMMER die bisherige Signatur.
+// Ist eine Signatur hinterlegt, wird sie verbatim an jeden Entwurf angehaengt und
+// die Engine erzeugt keinen eigenen Abschluss (signatur_vorhanden=true).
+const signatureStore = createRoamingSignatureStore();
+let signature = '';
 
 // --------------------------------------------------------------------------- //
 // Hilfen
@@ -191,6 +204,15 @@ function setEditorText(text: string): void {
   onEditorChanged();
 }
 
+/**
+ * Laedt einen GENERIERTEN Entwurf in den Editor und haengt IMMER die hinterlegte
+ * Signatur an (verbatim). So uebernimmt der Entwurf stets die bisherige Signatur;
+ * der Nutzer prueft das Gesamtergebnis (inkl. Signatur) vor der Freigabe.
+ */
+function setDraftText(text: string): void {
+  setEditorText(appendSignature(text, signature));
+}
+
 /** Jede Aenderung widerruft die Freigabe (Default ueberspringt Freigabe nie). */
 function onEditorChanged(): void {
   gate.setPending(getEditor().value);
@@ -225,6 +247,7 @@ async function onCreateDraft(): Promise<void> {
     mail,
     options: readOptions('reply'),
     stil_profil: styleProfile || undefined,
+    signatur_vorhanden: signature ? true : undefined,
   });
   lastDraft = draft;
   renderDraftResult(draft);
@@ -249,13 +272,14 @@ function renderDraftResult(draft: DraftResponse): void {
       btn.addEventListener('click', () => {
         const idx = parseInt(btn.dataset.variantIndex ?? '0', 10);
         const v = varianten[idx];
-        if (v) setEditorText(v.antwort);
+        if (v) setDraftText(v.antwort);
         $('draftArea').style.display = 'block';
       });
     });
 
   // Default: erste Variante in den Editor laden (aber NICHT freigegeben).
-  setEditorText(varianten[0]?.antwort ?? '');
+  // setDraftText haengt die bestehende Signatur an (immer uebernehmen).
+  setDraftText(varianten[0]?.antwort ?? '');
   $('draftArea').style.display = 'block';
 }
 
@@ -268,16 +292,20 @@ async function onImprove(): Promise<void> {
   }
   setStatus('Verbessere den aktuellen Text …');
   const mail = await readCurrentMail();
+  // Signatur VOR dem Verbessern abtrennen: die KI ueberarbeitet nur den Rumpf,
+  // die verbatim-Signatur wird danach wieder angehaengt (nie umformuliert).
+  const rumpf = stripSignature(current, signature);
   const draft = await callDraft({
     mail,
     options: readOptions('improve'),
-    nutzer_text: current,
+    nutzer_text: rumpf,
     stil_profil: styleProfile || undefined,
+    signatur_vorhanden: signature ? true : undefined,
   });
   const improved = draft.varianten[0]?.antwort ?? draft.antwort;
   // Verbesserter Text IST KI-generiert -> Badge erzwingen (Defense-in-Depth, EU AI Act).
   $('kiBadge').innerHTML = buildKiBadge(draft.ki_generiert, true);
-  setEditorText(improved);
+  setDraftText(improved);
   setStatus('Verbesserter Entwurf geladen. Bitte pruefen und freigeben.');
 }
 
@@ -571,6 +599,40 @@ function initStyleSettings(): void {
   $('btnGenerateStyle').addEventListener('click', () => onGenerateStyleFromSent(ta));
 }
 
+// --------------------------------------------------------------------------- //
+// Signatur-Einstellungen — der KI-Entwurf uebernimmt IMMER die bisherige Signatur.
+// --------------------------------------------------------------------------- //
+function reflectSignatureStatus(): void {
+  $('signatureStatus').textContent = signature
+    ? `Signatur aktiv (${signature.length} Zeichen) — wird an jeden KI-Entwurf angehaengt.`
+    : 'Keine Signatur hinterlegt — der Entwurf endet ohne Signatur. „Aus gesendeten E-Mails erstellen" befüllt sie automatisch.';
+}
+
+/** Laedt die gespeicherte Signatur, befuellt das Feld und verdrahtet die Buttons. */
+function initSignatureSettings(): void {
+  const ta = $('setSignature') as HTMLTextAreaElement;
+  signature = signatureStore.read();
+  ta.value = signature;
+  reflectSignatureStatus();
+
+  $('btnApplySignature').addEventListener('click', () => {
+    signature = normalizeSignature(ta.value);
+    ta.value = signature;
+    signatureStore.persist(signature);
+    reflectSignatureStatus();
+    setStatus(signature
+      ? 'Signatur gespeichert. Sie wird ab dem naechsten KI-Entwurf angehaengt.'
+      : 'Signatur entfernt — Entwuerfe enden ohne Signatur.');
+  });
+  $('btnResetSignature').addEventListener('click', () => {
+    signature = '';
+    ta.value = '';
+    signatureStore.persist('');
+    reflectSignatureStatus();
+    setStatus('Signatur entfernt — Entwuerfe enden ohne Signatur.');
+  });
+}
+
 /**
  * Erstellt das Stilprofil AUTOMATISCH aus den zuletzt gesendeten Mails (T15):
  * Graph liest die „Gesendeten Elemente" (Scope Mail.Read) -> die Rohmails werden
@@ -586,6 +648,19 @@ async function onGenerateStyleFromSent(ta: HTMLTextAreaElement): Promise<void> {
     setStatus('Lese gesendete E-Mails (einmalige Freigabe fuer Postfach-Lesezugriff moeglich) …');
     const token = await acquireMailReadToken();
     const messages = await listSentMailSamples(token, MAX_SAMPLES);
+    // Signatur aus den ROH-Mails ableiten (eigener Name/Signatur bleibt erhalten;
+    // laeuft VOR der Anonymisierung, rein client-seitig, wird NIE versendet).
+    // Nur vorschlagen, wenn noch keine hinterlegt ist -- nichts ueberschreiben.
+    const sigTa = document.getElementById('setSignature') as HTMLTextAreaElement | null;
+    let sigSuggested = false;
+    if (sigTa && !signature) {
+      const detected = extractSignatureFromSent(messages);
+      if (detected) {
+        sigTa.value = detected;
+        sigSuggested = true;
+        reflectSignatureStatus();
+      }
+    }
     // Anonymisierung VOR jeglichem Versand ans Backend (DSGVO).
     const samples = buildStyleSamples(messages);
     if (!samples.length) {
@@ -605,6 +680,7 @@ async function onGenerateStyleFromSent(ta: HTMLTextAreaElement): Promise<void> {
     ta.value = profil;
     setStatus(
       `Stilprofil aus ${resp.analysierte} gesendeten E-Mail(s) erstellt. ` +
+        (sigSuggested ? 'Auch ein Signatur-Vorschlag wurde eingetragen. ' : '') +
         'Bitte pruefen und mit „Übernehmen" speichern.'
     );
   } catch (e) {
@@ -670,6 +746,7 @@ Office.onReady((info) => {
   getEditor().addEventListener('input', onEditorChanged);
 
   initStyleSettings();
+  initSignatureSettings();
 
   onEditorChanged();
   renderAuditLog();

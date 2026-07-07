@@ -97,6 +97,8 @@ const STATIC_IDS = [
   'setStyleProfile', 'btnApplyStyle', 'btnResetStyle', 'styleStatus',
   // Schreibstil aus gesendeten Mails (T15):
   'btnGenerateStyle',
+  // Signatur (2026-07-07): Entwurf uebernimmt immer die bisherige Signatur.
+  'setSignature', 'btnApplySignature', 'btnResetSignature', 'signatureStatus',
 ];
 
 let els = {};
@@ -458,6 +460,30 @@ async function main() {
   await click('btnCreateDraft');
   assert(!('stil_profil' in captured.lastBody),
     'M6 nach Zuruecksetzen KEIN stil_profil-Feld im Payload');
+
+  // ===================================================================== //
+  console.log('\n[N] Signatur: wird an den Entwurf angehaengt + signatur_vorhanden an /draft');
+  await loadTaskpane({ surface: 'reply', isSetSupported: true });
+  assert(/Keine Signatur/.test(getEl('signatureStatus').textContent),
+    'N1 initial: keine Signatur -> Hinweis');
+  // Signatur setzen (Store schreibt in localStorage/Office -> im Shim gefangen;
+  // die Modul-Variable wird durch den Klick-Handler dennoch gesetzt).
+  getEl('setSignature').value = 'Mit freundlichen Gruessen\nMax Mustermann';
+  await click('btnApplySignature');
+  assert(/Signatur aktiv/.test(getEl('signatureStatus').textContent), 'N2 Status zeigt aktive Signatur');
+  await click('btnCreateDraft');
+  assert(captured.lastBody.signatur_vorhanden === true, 'N3 signatur_vorhanden im /draft-Payload');
+  assert(/Max Mustermann/.test(getEl('draftEditor').value)
+      && /Mit freundlichen Gruessen/.test(getEl('draftEditor').value),
+    'N4 Signatur an den generierten Entwurf angehaengt');
+  assert(getEl('draftEditor').value.trimEnd().endsWith('Max Mustermann'),
+    'N5 Entwurf endet mit der Signatur');
+  // Zuruecksetzen -> kein Flag mehr, keine Signatur im Editor.
+  await click('btnResetSignature');
+  await click('btnCreateDraft');
+  assert(!('signatur_vorhanden' in captured.lastBody) || captured.lastBody.signatur_vorhanden === undefined,
+    'N6 nach Reset kein signatur_vorhanden-Flag');
+  assert(!/Mustermann/.test(getEl('draftEditor').value), 'N7 nach Reset keine Signatur im Entwurf');
 
   // ===================================================================== //
   console.log('\n[L] Statische Verdrahtungs-Invarianten (Audit: kein Control ohne Handler)');

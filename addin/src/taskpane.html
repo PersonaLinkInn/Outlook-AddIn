@@ -534,6 +534,18 @@
           <p class="fineprint">Manuelle Alternative: Anleitung <code>docs/Schreibstil-Analyse-Prompt.md</code>. Bitte anonym pflegen — keine Klarnamen/Adressen Dritter. Das Profil prägt nur die Formulierung; Fakten kommen weiter aus der Wissensbasis, der Versand bleibt bei der Vier-Augen-Freigabe.</p>
         </section>
         <section class="settings-section">
+          <p class="section-h">Signatur</p>
+          <p class="subtitle">Wird an jeden KI-Entwurf automatisch angehängt (immer die bisherige Signatur übernehmen). Der Entwurf endet dann nicht mit einer erfundenen Grußformel. „Aus gesendeten E-Mails erstellen" (oben) trägt einen Vorschlag ein.</p>
+          <label class="field-full">Signatur
+            <textarea id="setSignature" rows="6" maxlength="1200" spellcheck="false" placeholder="z. B.:&#10;Mit freundlichen Grüßen&#10;Max Mustermann&#10;Muster Bau GmbH&#10;Tel. 01234 567890"></textarea>
+          </label>
+          <div class="btn-row">
+            <button type="button" id="btnApplySignature">Übernehmen</button>
+            <button type="button" id="btnResetSignature" class="secondary">Zurücksetzen</button>
+          </div>
+          <p class="fineprint" id="signatureStatus"></p>
+        </section>
+        <section class="settings-section">
           <p class="section-h">Diagnose</p>
           <button id="btnGraphTest" class="secondary btn-ghost">Graph-Test (Diagnose)</button>
         </section>

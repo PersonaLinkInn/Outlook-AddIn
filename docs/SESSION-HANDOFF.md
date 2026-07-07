@@ -3,6 +3,35 @@
 **Stand:** 2026-07-07 · **Rolle:** Project-Coordinator · **Pilot-Integration LÄUFT (zentral bereitgestellt)**
 *Diese Datei zuerst lesen. Sie überlebt `/compact` und Session-Wechsel.*
 
+## 🟢 STAND 2026-07-07 (3) — CODE-PAKET Pilot-Härtung ABGESCHLOSSEN (Git: 6 Commits, alles grün)
+
+**Projekt ist jetzt ein Git-Repo** (T12, Branch `main`, lokale Identity, `.gitignore` für
+node_modules/dist/.deploy/pycache; Erstcommit = Ist-Stand + 5 Folge-Commits je Slice).
+
+**Erledigt (Nachweis: pytest 177/2 · 8/8 addin-Proof-Suiten · 7/7 Backend-Proofs · UI-Proof · bicep build · PS-Parse):**
+- **T9a — Graph-Webhook-Contract repariert:** `/notifications` quittiert 202 sofort; validierte Items
+  gehen in Azure per **Storage-Queue** `emailassist-notifications` (neu `backend/queue_client.py`,
+  Base64-Policy, ConnString ODER MI) an den neuen **`notifications_worker`** (queue_trigger in
+  `function_app.py`; Fehler → Functions-Retry/Poison). Lokal/Tests unverändert BackgroundTasks.
+  Fail-closed: Feature scharf in Azure ohne Queue → Startfehler. clientState wandert NICHT in die Queue.
+- **T9b — Lost-Update-Race geschlossen:** `get_message` liefert `@odata.etag`; Kategorien-PATCH mit
+  `If-Match`; bei 412 frisch lesen → neu mergen → EIN Retry. Manuelle Kategorien werden nie überschrieben.
+- **T3 — Audit-Persistenz:** neu `addin/src/auditPersist.ts` (localStorage, hash-only, Kappung 200);
+  beide Gates nehmen initialLog+onLogChanged; Historie überlebt Reload, Freigaben/Bestätigungen NIE
+  (Invarianten unverändert, `proof_auditpersist.cjs` neu in der Default-Kette). Schließt Ph2-#3/Ph3-#2.
+- **T13 — Backend-Minors:** 429-Backoff 1×2s statt 70s; `LLM_TIMEOUT` wirksam (cfg.timeout);
+  KV-Resolver cachen nur Erfolge + `current_engine_cfg()`-Selbstheilung; `/health` zeigt
+  `wissensbasis`; Deploy-KB-Fallback (`build_deploy.ps1` staged `wissensbasis.txt` — **PILOT: echte KB!**);
+  anthropic-SDK aus engine/requirements raus.
+- **T14** tote `eventCategorizeRuntime.ts`/`eventhandler.html` gelöscht · **T4** verifiziert (Prod-dist
+  ohne Dev-Override) · **T5** Key via `--file` statt Prozessargument · **T7** `bicepparam
+  aiProvider='azure_ai_inference'` (Drift zu real deployt geschlossen).
+
+**⚠️ Live erst nach Redeploy:** Backend-Fixes (inkl. T9a/b, Guards, Schreibstil-Backend) laufen erst
+nach `build_deploy.ps1` → `func publish` auf der Function App; Frontend (Schreibstil-UI) nach
+ADDIN_HOST-Build + `$web`-Upload. **T9-Scharfschalten bleibt E2/E4-gated** (+ Renewal-Timer offen).
+**Nächste Schritte:** `docs/Pilot-Restliste.md` (T1/E1-Scoring = Mensch, dann Dev-Redeploy gemeinsam).
+
 ## 🟢 STAND 2026-07-07 (2) — SCHREIBSTIL-PROFIL für KI-Antworten (NEU, proof-grün)
 
 **Feature (Konzept aus dem Gmail-Guide „E-Mail-Automatisierung mit Claude", auf das Add-in übertragen):**

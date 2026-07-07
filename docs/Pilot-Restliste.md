@@ -1,8 +1,17 @@
 # ✅ Pilot-Restliste (KANONISCH) — was bis zum finalen Pilot-Rollout noch offen ist
 
-**Stand: 2026-07-07 (Gesamtreview)** · Dedupliziert aus ALLEN Status-/Plan-Docs + Code-Review.
+**Stand: 2026-07-07 abends (nach Code-Paket)** · Dedupliziert aus ALLEN Status-/Plan-Docs + Code-Review.
 Diese Liste ist die EINE Wahrheit; Blocker-Abschnitte in älteren Docs gelten als überholt.
 Reihenfolge-Empfehlung: **T1/E1 → E2/E4 → T2 → T8 (Pilot-Deploy)**; T9/T10 nur falls im Pilot-Scope.
+
+> ✅ **Code-Paket 2026-07-07 ERLEDIGT (alle Nachweise grün, Git `main`):**
+> **T3** (Audit-Persistenz hash-only), **T4** (verifiziert: Prod-dist ohne Dev-Override),
+> **T5** (Secret via `--file` statt Prozessargument), **T7** (IaC-Drift `aiProvider` geschlossen),
+> **T9a** (Webhook-202 via Storage-Queue entkoppelt + Worker), **T9b** (If-Match/ETag +
+> 412-Retry-Merge), **T12** (Git-Repo initialisiert, saubere Commit-Historie),
+> **T13** (alle Backend-Minors), **T14** (tote Event-Dateien gelöscht).
+> Offen bleiben unten nur noch: T1/T2 (Mensch), T6, T8, T9-Scharfschalten (E-gated),
+> T10 (E-gated), T11, T15 + alle E-Punkte. Deploy nötig, damit T9a/b/T13 live greifen (→ T8/Dev-Redeploy).
 
 ---
 

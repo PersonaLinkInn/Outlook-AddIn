@@ -1,9 +1,10 @@
 using '../main.bicep'
 
 // ----- Umgebung PILOT (erster echter Tenant) -----
-// ACHTUNG (Compliance-Blocker, Phase 0): Solange die Interim-Engine der US-Anthropic-Pfad ist,
-// duerfen hier KEINE echten Kundenmails verarbeitet werden. Vor Pilot mit echten Mails muss eine
-// EU-residente Engine scharf geschaltet sein (siehe infra/Datenfluss-AVV.md + docs/SESSION-HANDOFF.md).
+// ACHTUNG (Compliance-Gate): Echte Kundenmails erst, wenn das menschliche A/B-Scoring
+// (EU >= Baseline, T1/E1) UND die DSFA (E2) dokumentiert bestanden sind -- s.
+// docs/Pilot-Restliste.md + docs/SESSION-HANDOFF.md. Die Engine selbst ist seit dem
+// Cutover 2026-07-01 EU-resident (azure_ai_inference / Mistral via Foundry GWC).
 param environmentName = 'pilot'
 param location = 'germanywestcentral'
 param namePrefix = 'emailassist'
@@ -24,10 +25,11 @@ param maxInstanceCount = 40
 param instanceMemoryMB = 2048
 
 // ----- EU-Engine-Cutover (WT-2, docs/EU-Engine-Plan.md) -----
-// Provider bleibt 'anthropic' (Standard), solange die "nur synthetische/anonymisierte Mails"-Sperre
-// gilt (s. Kommentar oben + infra/Datenfluss-AVV.md Abschnitt 3). Sperre faellt erst, wenn A/B
-// "EU >= Baseline" bestaetigt UND Datenfluss EU-resident dokumentiert ist (Gate: security-compliance-guard).
-// base_url/deployment sind nicht-geheim und bereits vorbelegt -- Umschalten = nur aiProvider aendern.
-param aiProvider = 'anthropic'
+// T7 (Gesamtreview 2026-07-07): Pilot startet DIREKT auf der EU-residenten Engine
+// ('azure_ai_inference' = Mistral via Foundry GWC, wie dev seit 2026-07-01). Ein
+// US-Anthropic-Default waere fuer den Pilot-Tenant fail-open gegen die EU-Daten-
+// residenz (backend/config.py verweigert in Azure zusaetzlich den Start ohne
+// expliziten AI_PROVIDER). Anthropic bleibt als schaltbarer Fallback erhalten.
+param aiProvider = 'azure_ai_inference'
 param azureAiBaseUrl = 'https://personalink-resource.services.ai.azure.com/api/projects/personalink/openai/v1/'
 param azureAiDeployment = 'Mistral-Large-3'

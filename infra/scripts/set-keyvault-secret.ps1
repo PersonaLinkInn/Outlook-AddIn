@@ -44,21 +44,36 @@ if ([string]::IsNullOrWhiteSpace($plain)) {
   throw "Kein Key eingegeben - abgebrochen."
 }
 
-$setArgs = @(
-  "keyvault", "secret", "set",
-  "--vault-name", $VaultName,
-  "--name", $SecretName,
-  "--value", $plain,
-  "--output", "none"
-)
+# T5 (Gesamtreview 2026-07-07): Der Key geht NIE als Prozess-Argument an az
+# ('--value' waere waehrend des Aufrufs in der Prozessliste/WMI sichtbar).
+# Stattdessen ueber eine temporaere Datei (--file), die direkt danach
+# ueberschrieben und geloescht wird (Best-Effort-Schreddern).
+$tmp = [System.IO.Path]::GetTempFileName()
+try {
+  $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+  # WriteAllText OHNE Zeilenumbruch -- ein \n wuerde Teil des Secrets werden.
+  [System.IO.File]::WriteAllText($tmp, $plain, $utf8NoBom)
+  $plain = $null  # Klartext im Speicher loeschen
 
-if ($ExpiresInDays -gt 0) {
-  $expiry = (Get-Date).ToUniversalTime().AddDays($ExpiresInDays).ToString("yyyy-MM-ddTHH:mm:ssZ")
-  $setArgs += @("--expires", $expiry)
+  $setArgs = @(
+    "keyvault", "secret", "set",
+    "--vault-name", $VaultName,
+    "--name", $SecretName,
+    "--file", $tmp,
+    "--output", "none"
+  )
+
+  if ($ExpiresInDays -gt 0) {
+    $expiry = (Get-Date).ToUniversalTime().AddDays($ExpiresInDays).ToString("yyyy-MM-ddTHH:mm:ssZ")
+    $setArgs += @("--expires", $expiry)
+  }
+
+  az @setArgs
 }
-
-az @setArgs
-$plain = $null  # Klartext im Speicher loeschen
+finally {
+  try { [System.IO.File]::WriteAllText($tmp, ("x" * 256)) } catch {}
+  Remove-Item -Force $tmp -ErrorAction SilentlyContinue
+}
 
 Write-Host "==> Secret '$SecretName' in Vault '$VaultName' gesetzt (neue Version)." -ForegroundColor Green
 Write-Host "    Backend liest es zur Laufzeit per Managed Identity - kein Redeploy noetig."

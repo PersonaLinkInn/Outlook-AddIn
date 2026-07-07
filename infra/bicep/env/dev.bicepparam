@@ -28,11 +28,12 @@ param maxInstanceCount = 10
 param instanceMemoryMB = 2048
 
 // ----- EU-Engine-Cutover (WT-2, docs/EU-Engine-Plan.md) -----
-// Provider bleibt 'anthropic' (Standard), bis das A/B-Gate faellt -- s. infra/Datenfluss-AVV.md
-// Abschnitt 3 und infra/Deploy-Runbook.md "Provider auf EU umschalten". base_url/deployment sind
-// bereits mit den bekannten, nicht-geheimen Foundry-Werten vorbelegt (folgenlos, solange aiProvider
-// 'anthropic' bleibt) -- beim Umschalten muss NUR aiProvider geaendert (oder per
-// az functionapp config appsettings set ueberschrieben) werden.
-param aiProvider = 'anthropic'
+// T7 (Gesamtreview 2026-07-07): IaC-Drift geschlossen -- die REAL deployte Dev-App
+// laeuft seit dem Cutover 2026-07-01 auf 'azure_ai_inference' (EU-Mistral via
+// Foundry, per App-Setting gesetzt); dieser Parameter spiegelt jetzt den Ist-Zustand.
+// Anthropic bleibt als Fallback jederzeit ueber AI_PROVIDER=anthropic schaltbar.
+// 🔒 Unabhaengig davon gilt die Daten-Sperre: nur synthetische/anonymisierte Mails,
+// bis das menschliche A/B-Scoring (T1/E1) dokumentiert bestanden ist.
+param aiProvider = 'azure_ai_inference'
 param azureAiBaseUrl = 'https://personalink-resource.services.ai.azure.com/api/projects/personalink/openai/v1/'
 param azureAiDeployment = 'Mistral-Large-3'

@@ -47,12 +47,24 @@ def check(name, cond, detail=""):
 
 def catch_all_route(fns):
     """Functions-Route-Template der httpTrigger-Catch-all -- robust ohne
-    Index-Annahme (FunctionApp listet IN-httpTrigger UND OUT-http $return)."""
-    for b in fns[0].get_bindings():
-        d = b.get_dict_repr()
-        if d.get("type") == "httpTrigger":
-            return d.get("route")
+    Index-Annahme (sucht ueber ALLE Funktionen; seit T9a gibt es zusaetzlich
+    den queueTrigger-Worker)."""
+    for fn in fns:
+        for b in fn.get_bindings():
+            d = b.get_dict_repr()
+            if d.get("type") == "httpTrigger":
+                return d.get("route")
     return None
+
+
+def binding_of(fns, binding_type):
+    """(function, binding-dict) der ersten Funktion mit dem Binding-Typ."""
+    for fn in fns:
+        for b in fn.get_bindings():
+            d = b.get_dict_repr()
+            if d.get("type") == binding_type:
+                return fn, d
+    return None, None
 
 
 def main():
@@ -68,15 +80,26 @@ def main():
     print("== Konstruktion FunctionApp (explizite Catch-all-Route) ==")
     check("app ist func.FunctionApp", isinstance(fa.app, func.FunctionApp))
     fns = fa.app.get_functions()
-    check("genau eine Catch-all-Funktion", len(fns) == 1, str(len(fns)))
+    check("genau zwei Funktionen (HTTP-Catch-all + notifications_worker, T9a)",
+          len(fns) == 2, str(len(fns)))
     route = catch_all_route(fns)
-    binding = next(b.get_dict_repr() for b in fns[0].get_bindings()
-                   if b.get_dict_repr().get("type") == "httpTrigger")
+    _, binding = binding_of(fns, "httpTrigger")
+    check("HTTP-Catch-all vorhanden", binding is not None)
     check("AuthLevel ANONYMOUS",
           str(binding.get("authLevel")).lower().endswith("anonymous"),
           str(binding.get("authLevel")))
     methods = [str(m).rsplit(".", 1)[-1].upper() for m in (binding.get("methods") or [])]
     check("OPTIONS-Methode registriert (CORS-Preflight)", "OPTIONS" in methods, str(methods))
+
+    print("== Queue-Worker (T9a: Webhook-202-Entkopplung) ==")
+    _, qb = binding_of(fns, "queueTrigger")
+    check("queueTrigger registriert", qb is not None)
+    check("Queue-Name = emailassist-notifications",
+          (qb or {}).get("queueName") == "emailassist-notifications",
+          str((qb or {}).get("queueName")))
+    check("Connection = AzureWebJobsStorage",
+          (qb or {}).get("connection") == "AzureWebJobsStorage",
+          str((qb or {}).get("connection")))
 
     print("== Route-Template-Check (haette den //-503-Bug vorab gefangen) ==")
     # Effektives Host-Template = routePrefix + '/' + Catch-all-Template.

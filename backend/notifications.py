@@ -31,6 +31,7 @@ GraphClient + die categorize-Funktion als Parameter -> ohne Netz/Token beweisbar
 from __future__ import annotations
 
 import hmac
+import json
 import logging
 import re
 from dataclasses import dataclass
@@ -153,6 +154,16 @@ def accept_notifications(payload: dict, expected_client_state: str | None
     return out
 
 
+def _status_of(exc) -> int | None:
+    """HTTP-Status einer Transport-Exception (duck-typed: urllib.HTTPError.code,
+    SDK .status_code) -- liest NUR den Code, nie Body/Header."""
+    for attr in ("code", "status_code", "status"):
+        v = getattr(exc, attr, None)
+        if isinstance(v, int):
+            return v
+    return None
+
+
 # --------------------------------------------------------------------------- #
 # Verarbeitung (Graph-Load -> categorize -> Mapping -> Kategorie setzen)
 # --------------------------------------------------------------------------- #
@@ -202,12 +213,91 @@ def process_notification(item: NotificationItem, graph, categorize_fn, cfg,
                              skipped_reason="already_ki_tagged")
 
     # PATCH mit der VOLLSTAENDIGEN Liste (bestehende + neue) -> nichts geht verloren.
-    graph.set_message_categories(item.user_id, item.message_id,
-                                 existing_cats + to_add)
+    # Lost-Update-Schutz (T9b): If-Match mit dem ETag aus Schritt 1. Setzt der
+    # Nutzer WAEHREND des LLM-Calls manuell eine Kategorie, weist Graph den
+    # PATCH mit 412 ab -> frischen Stand lesen, neu mergen, EINMAL erneut
+    # schreiben. So wird nie eine manuelle Kategorie ueberschrieben.
+    etag = str(msg.get("etag") or "") or None
+    try:
+        graph.set_message_categories(item.user_id, item.message_id,
+                                     existing_cats + to_add, etag=etag)
+    except Exception as e:  # noqa: BLE001 -- nur 412 behandeln, Rest weiterreichen
+        if _status_of(e) != 412:
+            raise
+        log.info("Kategorien-PATCH 412 (parallele Aenderung) -- re-read + retry.")
+        fresh = graph.get_message(item.user_id, item.message_id)
+        fresh_cats = list(fresh.get("categories") or [])
+        to_add = compute_categories_to_add(fresh_cats, desired)
+        if not to_add:
+            return ProcessResult(handled=True, category_key=desired.key,
+                                 created_master=created, patched=False,
+                                 skipped_reason="already_ki_tagged")
+        graph.set_message_categories(item.user_id, item.message_id,
+                                     fresh_cats + to_add,
+                                     etag=str(fresh.get("etag") or "") or None)
     log.info("Auto-Kategorisierung gesetzt: key=%s (neue Masterkat.=%d)",
              desired.key, created)   # kein Betreff/Absender/Body/Token
     return ProcessResult(handled=True, category_key=desired.key,
                          created_master=created, patched=True)
+
+
+# --------------------------------------------------------------------------- #
+# Queue-Transport (T9a): Der Webhook quittiert 202 SOFORT und legt validierte
+# Items in eine Storage-Queue; der Queue-Trigger (function_app.notifications_
+# worker) verarbeitet sie danach. Grund: Unter Azure Functions laufen Starlette-
+# BackgroundTasks VOR dem Senden der HTTP-Antwort -- Graph haette den Webhook
+# als Timeout gewertet (Retry -> Doppelverarbeitung -> Drossel/Subscription-
+# Entzug). Queue-Nachrichten enthalten NUR Metadaten -- insbesondere NICHT den
+# clientState (bereits am Webhook geprueft; das Secret gehoert nicht in die Queue).
+# --------------------------------------------------------------------------- #
+NOTIFICATIONS_QUEUE_NAME = "emailassist-notifications"
+
+
+def serialize_notification(item: NotificationItem) -> str:
+    """Queue-Nachricht (JSON) aus einer bereits VALIDIERTEN Notification."""
+    return json.dumps({
+        "change_type": item.change_type,
+        "resource": item.resource,
+        "user_id": item.user_id,
+        "message_id": item.message_id,
+    })
+
+
+def deserialize_notification(raw: str) -> NotificationItem | None:
+    """Gegenstueck zu serialize_notification. None bei unlesbarem/unvollstaendigem
+    Inhalt (solche Nachrichten werden verworfen, nie erneut versucht)."""
+    try:
+        d = json.loads(raw or "")
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(d, dict):
+        return None
+    uid = str(d.get("user_id", "") or "")
+    mid = str(d.get("message_id", "") or "")
+    if not uid or not mid:
+        return None
+    return NotificationItem(
+        change_type=str(d.get("change_type", "") or ""),
+        resource=str(d.get("resource", "") or ""),
+        client_state="",   # bewusst NICHT ueber die Queue transportiert
+        user_id=uid,
+        message_id=mid,
+    )
+
+
+def process_queue_message(raw: str, graph, categorize_fn, cfg,
+                          sprache: str = "de") -> ProcessResult:
+    """Worker-Seite des Queue-Transports (T9a): verarbeitet EINE Nachricht.
+
+    Kaputte/fremde Nachrichten -> handled=False OHNE Raise (keine Poison-
+    Schleife fuer Muell). Echte Verarbeitungsfehler (Graph/LLM) werfen bewusst
+    WEITER -- Retry + Endlagerung uebernimmt die Functions-Queue-Semantik
+    (dequeueCount + Poison-Queue)."""
+    item = deserialize_notification(raw)
+    if item is None:
+        log.warning("Queue-Nachricht unlesbar/unvollstaendig -- verworfen.")
+        return ProcessResult(handled=False, skipped_reason="bad_message")
+    return process_notification(item, graph, categorize_fn, cfg, sprache)
 
 
 def process_all(items, graph, categorize_fn, cfg, sprache: str = "de"

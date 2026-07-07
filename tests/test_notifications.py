@@ -19,7 +19,8 @@ if str(ROOT) not in sys.path:
 
 from backend.notifications import (  # noqa: E402
     NotificationItem, accept_notifications, build_validation_response,
-    parse_notifications, process_notification, verify_client_state)
+    deserialize_notification, parse_notifications, process_notification,
+    process_queue_message, serialize_notification, verify_client_state)
 from engine.mailcategory import KI_KATEGORIE_PREFIX, master_categories  # noqa: E402
 
 # graph/ ist ein Namespace-Package (kein __init__.py) -> robust per Datei laden.
@@ -42,6 +43,7 @@ class FakeGraph:
         self.master = list(master or [])
         self.created = []
         self.patched = None
+        self.patched_etag = None
 
     def get_message(self, user_id, message_id):
         return dict(self._message)
@@ -53,8 +55,9 @@ class FakeGraph:
         self.created.extend(defs)
         self.master.extend(d["displayName"] for d in defs)
 
-    def set_message_categories(self, user_id, message_id, categories):
+    def set_message_categories(self, user_id, message_id, categories, etag=None):
         self.patched = list(categories)
+        self.patched_etag = etag
 
 
 def fake_categorize(cfg, von, betreff, body, sprache="de"):
@@ -167,6 +170,117 @@ def test_pipeline_result_carries_no_mail_content():
 
 
 # --------------------------------------------------------------------------- #
+# T9b: If-Match/ETag -- Lost-Update-Schutz gegen parallele manuelle Kategorien
+# --------------------------------------------------------------------------- #
+def test_patch_sends_etag_as_if_match():
+    fake = FakeGraph({"von": "k@example.com", "betreff": "s", "body": "b",
+                      "categories": [], "etag": 'W/"AAA"'})
+    res = process_notification(_item(), fake, fake_categorize, cfg={})
+    assert res.patched is True
+    assert fake.patched_etag == 'W/"AAA"'
+
+
+class Fake412Graph(FakeGraph):
+    """Erster PATCH scheitert mit 412 (parallele Aenderung); danach liefert
+    get_message den FRISCHEN Stand und der zweite PATCH geht durch."""
+
+    def __init__(self, stale, fresh):
+        super().__init__(stale)
+        self._fresh = fresh
+        self.patch_calls = []
+        self.gets = 0
+
+    def get_message(self, user_id, message_id):
+        self.gets += 1
+        return dict(self._message if self.gets == 1 else self._fresh)
+
+    def set_message_categories(self, user_id, message_id, categories, etag=None):
+        self.patch_calls.append((list(categories), etag))
+        if len(self.patch_calls) == 1:
+            err = RuntimeError("precondition failed")
+            err.code = 412          # duck-typed wie urllib.error.HTTPError
+            raise err
+        self.patched = list(categories)
+        self.patched_etag = etag
+
+
+def test_patch_412_rereads_and_merges_fresh_state():
+    stale = {"von": "k@x.de", "betreff": "s", "body": "b",
+             "categories": [], "etag": 'W/"OLD"'}
+    fresh = {"von": "k@x.de", "betreff": "s", "body": "b",
+             "categories": ["Privat"], "etag": 'W/"NEW"'}
+    fake = Fake412Graph(stale, fresh)
+    res = process_notification(_item(), fake, fake_categorize, cfg={})
+    assert res.patched is True
+    # Zweiter PATCH mergt den FRISCHEN Stand: manuelle Kategorie bleibt erhalten,
+    # geschrieben wird mit dem neuen ETag.
+    cats, etag = fake.patch_calls[1]
+    assert cats == ["Privat", ZU_BEANTWORTEN]
+    assert etag == 'W/"NEW"'
+
+
+def test_patch_412_fresh_already_tagged_no_second_patch():
+    stale = {"von": "k@x.de", "betreff": "s", "body": "b",
+             "categories": [], "etag": 'W/"OLD"'}
+    fresh = {"von": "k@x.de", "betreff": "s", "body": "b",
+             "categories": [ZU_BEANTWORTEN], "etag": 'W/"NEW"'}
+    fake = Fake412Graph(stale, fresh)
+    res = process_notification(_item(), fake, fake_categorize, cfg={})
+    assert res.skipped_reason == "already_ki_tagged"
+    assert len(fake.patch_calls) == 1      # kein zweiter Schreibversuch
+
+
+def test_patch_non_412_error_propagates():
+    class Fake500Graph(FakeGraph):
+        def set_message_categories(self, user_id, message_id, categories, etag=None):
+            err = RuntimeError("server error")
+            err.code = 500
+            raise err
+    fake = Fake500Graph({"von": "k@x.de", "betreff": "s", "body": "b",
+                         "categories": []})
+    with pytest.raises(RuntimeError):
+        process_notification(_item(), fake, fake_categorize, cfg={})
+
+
+# --------------------------------------------------------------------------- #
+# T9a: Queue-Transport (Webhook -> Storage-Queue -> Worker)
+# --------------------------------------------------------------------------- #
+def test_serialize_roundtrip_without_clientstate():
+    raw = serialize_notification(_item(mid="M9", uid="U9"))
+    assert SECRET not in raw               # Secret wandert NICHT in die Queue
+    back = deserialize_notification(raw)
+    assert back is not None
+    assert back.user_id == "U9" and back.message_id == "M9"
+    assert back.change_type == "created" and back.client_state == ""
+
+
+def test_deserialize_garbage_returns_none():
+    assert deserialize_notification("kein json") is None
+    assert deserialize_notification('["liste"]') is None
+    assert deserialize_notification('{"user_id": "", "message_id": "M"}') is None
+    assert deserialize_notification("") is None
+
+
+def test_process_queue_message_ok_and_bad():
+    fake = FakeGraph({"von": "k@example.com", "betreff": "s", "body": "b",
+                      "categories": []})
+    res = process_queue_message(serialize_notification(_item()),
+                                fake, fake_categorize, cfg={})
+    assert res.handled and res.patched
+    bad = process_queue_message("kaputt", fake, fake_categorize, cfg={})
+    assert bad.handled is False and bad.skipped_reason == "bad_message"
+
+
+def test_process_queue_message_raises_for_functions_retry():
+    class BoomGraph(FakeGraph):
+        def get_message(self, user_id, message_id):
+            raise TimeoutError("graph down")
+    with pytest.raises(TimeoutError):
+        process_queue_message(serialize_notification(_item()),
+                              BoomGraph({}), fake_categorize, cfg={})
+
+
+# --------------------------------------------------------------------------- #
 # Route (Starlette TestClient) -- Handshake + 202 + clientState-Gate
 # --------------------------------------------------------------------------- #
 @pytest.fixture
@@ -196,6 +310,27 @@ def test_route_202_and_processing(app_client):
     r = client.post("/notifications", json=_payload())
     assert r.status_code == 202
     assert fake.patched == [ZU_BEANTWORTEN]          # BackgroundTask lief
+
+
+def test_route_prefers_queue_over_background(app_client):
+    """T9a: Ist der Queue-Transport verdrahtet, wird ENQUEUED statt im
+    BackgroundTask verarbeitet (202 geht sofort raus, kein Graph-Call im Request)."""
+    app, client = app_client
+    sent = []
+    called = {"factory": 0}
+
+    def factory():
+        called["factory"] += 1
+        return FakeGraph({"von": "x", "betreff": "s", "body": "b", "categories": []})
+
+    app.state.categorize_fn = fake_categorize
+    app.state.graph_client_factory = factory
+    app.state.notification_enqueue = sent.append
+    r = client.post("/notifications", json=_payload(mid="M42"))
+    assert r.status_code == 202
+    assert len(sent) == 1 and called["factory"] == 0
+    back = deserialize_notification(sent[0])
+    assert back is not None and back.message_id == "M42"
 
 
 def test_route_bad_clientstate_no_processing(app_client):

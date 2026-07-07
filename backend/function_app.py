@@ -51,6 +51,7 @@ AUTH-LEVEL = ANONYMOUS (bewusst):
 import azure.functions as func
 
 from backend.app import app as fastapi_app
+from backend.notifications import NOTIFICATIONS_QUEUE_NAME
 
 # Functions-Default-routePrefix (host.json). Eingehende Pfade tragen diesen
 # Prefix; FastAPI kennt die Routen aber ohne ihn.
@@ -92,3 +93,41 @@ _bridge = func.AsgiMiddleware(_StripRoutePrefix(fastapi_app))
 async def http_app_func(req: func.HttpRequest, context: func.Context) -> func.HttpResponse:
     # OPTIONS muss dabei sein: CORS-Preflight der FastAPI-CORSMiddleware muss die App erreichen.
     return await _bridge.handle_async(req, context)
+
+
+# ---------------------------------------------------------------------------
+# T9a: Worker der server-seitigen Auto-Kategorisierung. Der Webhook
+# (/api/notifications) quittiert 202 sofort und legt validierte Items in die
+# Queue; HIER laeuft danach Graph-Load -> Triage -> Kategorie-PATCH (mit
+# If-Match/412-Retry, T9b). Verarbeitungsfehler werfen bewusst weiter ->
+# Functions-Retry (dequeueCount) + Poison-Queue. Der Listener legt die Queue
+# bei Bedarf selbst an. Lokales `func start` braucht dafuer Azurite bzw.
+# AzureWebJobsStorage=UseDevelopmentStorage=true.
+# ---------------------------------------------------------------------------
+_worker_state: dict = {}
+
+
+def _worker_settings():
+    """Settings einmal pro Worker-Prozess (Key-Vault-Resolver cachen nur Erfolge)."""
+    if "settings" not in _worker_state:
+        from backend.config import load_settings
+        _worker_state["settings"] = load_settings()
+    return _worker_state["settings"]
+
+
+@app.function_name(name="notifications_worker")
+@app.queue_trigger(arg_name="msg", queue_name=NOTIFICATIONS_QUEUE_NAME,
+                   connection="AzureWebJobsStorage")
+def notifications_worker(msg: func.QueueMessage) -> None:
+    from engine import categorize_mail
+
+    from backend.graph_client import AppOnlyGraphClient
+    from backend.notifications import process_queue_message
+
+    settings = _worker_settings()
+    if not settings.notifications_processing_enabled:
+        # Defense-in-Depth: Feature-Gate gilt auch fuer bereits eingereihte Items.
+        return
+    process_queue_message(msg.get_body().decode("utf-8"),
+                          AppOnlyGraphClient(), categorize_mail,
+                          settings.engine_cfg())

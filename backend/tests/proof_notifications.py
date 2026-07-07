@@ -67,7 +67,7 @@ class FakeGraph:
         self.created.extend(defs)
         self.master.extend(d["displayName"] for d in defs)
 
-    def set_message_categories(self, user_id, message_id, categories):
+    def set_message_categories(self, user_id, message_id, categories, etag=None):
         self.patched = list(categories)
 
 

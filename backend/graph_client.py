@@ -54,9 +54,13 @@ class GraphClient(Protocol):
         ...
 
     def set_message_categories(self, user_id: str, message_id: str,
-                               categories: list[str]) -> None:
+                               categories: list[str],
+                               etag: str | None = None) -> None:
         """PATCH der categories einer Nachricht (vollstaendige Liste -- der
-        Aufrufer stellt sicher, dass manuelle Kategorien enthalten bleiben)."""
+        Aufrufer stellt sicher, dass manuelle Kategorien enthalten bleiben).
+        ``etag`` (T9b): wenn gesetzt, als If-Match senden -> Graph weist den
+        PATCH mit 412 ab, falls die Nachricht zwischenzeitlich geaendert wurde
+        (Lost-Update-Schutz gegen parallele manuelle Kategorien)."""
         ...
 
 
@@ -121,6 +125,8 @@ class AppOnlyGraphClient:
             "body": ((m.get("body") or {}).get("content", "")) or "",
             "categories": list(m.get("categories") or []),
             "conversationId": m.get("conversationId", "") or "",
+            # ETag fuer den If-Match-PATCH (T9b, Lost-Update-Schutz).
+            "etag": m.get("@odata.etag", "") or "",
         }
 
     def get_master_categories(self, user_id: str) -> list[str]:
@@ -144,7 +150,10 @@ class AppOnlyGraphClient:
                     raise
 
     def set_message_categories(self, user_id: str, message_id: str,
-                               categories: list[str]) -> None:
+                               categories: list[str],
+                               etag: str | None = None) -> None:
         url = (f"{GRAPH_BASE}/users/{urllib.parse.quote(user_id)}"
                f"/messages/{urllib.parse.quote(message_id)}")
-        self._request("PATCH", url, {"categories": list(categories)})
+        headers = {"If-Match": etag} if etag else None
+        self._request("PATCH", url, {"categories": list(categories)},
+                      headers=headers)

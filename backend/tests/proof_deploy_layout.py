@@ -74,10 +74,12 @@ except ImportError as e:
 ROUTE_PREFIX = "api"          # Functions-Default (host.json setzt keinen abweichenden)
 
 def catch_all_route(fns):
-    for b in fns[0].get_bindings():
-        d = b.get_dict_repr()
-        if d.get("type") == "httpTrigger":
-            return d.get("route")
+    # Sucht ueber ALLE Funktionen (seit T9a: HTTP-Catch-all + queueTrigger-Worker).
+    for fn in fns:
+        for b in fn.get_bindings():
+            d = b.get_dict_repr()
+            if d.get("type") == "httpTrigger":
+                return d.get("route")
     return None
 
 print("== Import des Entry-Points im abgeflachten-sicheren Layout ==")
@@ -99,9 +101,11 @@ check("from backend.app import app aufgeloest (relative + engine-Importe ok)",
 check("app ist func.FunctionApp", isinstance(fa.app, func.FunctionApp))
 
 fns = fa.app.get_functions()
-check("genau eine Catch-all-Funktion", len(fns) == 1, str(len(fns)))
+check("genau zwei Funktionen (HTTP-Catch-all + notifications_worker, T9a)",
+      len(fns) == 2, str(len(fns)))
 route = catch_all_route(fns)
-binding = next(b.get_dict_repr() for b in fns[0].get_bindings()
+binding = next(b.get_dict_repr()
+               for fn in fns for b in fn.get_bindings()
                if b.get_dict_repr().get("type") == "httpTrigger")
 check("AuthLevel ANONYMOUS",
       str(binding.get("authLevel")).lower().endswith("anonymous"),

@@ -30,7 +30,7 @@ from engine import (analyze_and_draft, categorize_mail, extract_tasks,
                     summarize_thread)
 
 from .notifications import (accept_notifications, build_validation_response,
-                            process_all)
+                            process_all, serialize_notification)
 
 from .auth import (InvalidTokenError, MissingScopeError, TokenValidator,
                    build_validator)
@@ -160,6 +160,17 @@ def create_app(settings: Settings | None = None,
             from .graph_client import AppOnlyGraphClient
             return AppOnlyGraphClient()
         app.state.graph_client_factory = _default_graph_factory
+
+    # T9a: In Azure quittiert der Webhook 202 SOFORT und reicht validierte Items
+    # per Storage-Queue an den Worker (function_app.notifications_worker) weiter.
+    # Lokal/Tests bleibt der BackgroundTasks-Pfad mit injizierten Fakes.
+    # Fail-closed: ist das Feature in Azure scharf, MUSS der Queue-Transport
+    # stehen -- der BackgroundTasks-Pfad wuerde dort die 202-Antwort verzoegern
+    # (Graph-Timeout -> Retry -> Drossel), s. Gesamtreview 2026-07-07.
+    app.state.notification_enqueue = None
+    if settings.notifications_processing_enabled and in_azure:
+        from .queue_client import build_notification_enqueue
+        app.state.notification_enqueue = build_notification_enqueue()
 
     if settings.auth_disabled:
         log.warning("AUTH_DISABLED aktiv -- Token-Validierung umgangen. "
@@ -311,9 +322,15 @@ def create_app(settings: Settings | None = None,
         # 3. clientState pruefen + auf changeType 'created' filtern.
         expected = settings.resolve_notification_client_state()
         valid = accept_notifications(payload, expected)
-        # 4. Verarbeitung asynchron (nur wenn scharfgeschaltet + Graph-Client da).
+        # 4. Verarbeitung ENTKOPPELT (nur wenn scharfgeschaltet):
+        #    bevorzugt via Storage-Queue (Azure, T9a -- 202 geht sofort raus),
+        #    sonst lokal/Tests via BackgroundTasks mit injizierter Graph-Factory.
         factory = app.state.graph_client_factory
-        if valid and factory is not None:
+        enqueue = app.state.notification_enqueue
+        if valid and enqueue is not None:
+            for it in valid:
+                enqueue(serialize_notification(it))
+        elif valid and factory is not None:
             graph = factory()
             background.add_task(process_all, valid, graph,
                                 app.state.categorize_fn, current_engine_cfg())

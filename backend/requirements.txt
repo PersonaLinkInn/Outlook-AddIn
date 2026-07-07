@@ -24,3 +24,8 @@ azure-functions>=1.18    # AsgiFunctionApp (ASGI-Bruecke ueber die FastAPI-App)
 # Lazy import in config.py schuetzt den lokalen Start ohne diese Pakete.
 azure-identity>=1.16         # DefaultAzureCredential (Managed Identity)
 azure-keyvault-secrets>=4.8  # SecretClient (LLM-Key aus Key Vault)
+
+# --- Queue-Transport /notifications (T9a) -- Deploy-Abhaengigkeit, lazy import ---
+# Webhook -> Storage-Queue -> notifications_worker (function_app.py). Wird NUR
+# initialisiert, wenn NOTIFICATIONS_PROCESSING_ENABLED=true in Azure gesetzt ist.
+azure-storage-queue>=12.9    # QueueClient + TextBase64EncodePolicy

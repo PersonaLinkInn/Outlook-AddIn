@@ -21,6 +21,13 @@ ANTHROPIC_VERSION = "2023-06-01"
 DEFAULT_AI_PROVIDER = "anthropic"
 AZURE_OPENAI_API_VERSION = "2024-10-21"   # stabile GA-API-Version
 
+# 429-Backoff SERVER-seitig bewusst kurz (max. 1 Retry nach 2 s): das Add-in hat
+# einen eigenen Retry/Backoff, und unter Azure Functions (Consumption-Timeout
+# ~5 min) wuerde ein langer synchroner Sleep die Function killen, bevor die
+# saubere 429-Antwort rausgeht (Gesamtreview 2026-07-07, T13).
+RETRY_429_MAX = 1
+RETRY_429_SLEEP_BASE = 2
+
 
 # ---------------------------------------------------------------------------
 # Anthropic (Claude) -- HTTP-Impl. mit 429-Backoff
@@ -32,7 +39,7 @@ def call_claude(api_key, model, system, user_msg, max_tokens=1200, timeout=90):
         "system": system,
         "messages": [{"role": "user", "content": user_msg}],
     }
-    for attempt in range(4):
+    for attempt in range(RETRY_429_MAX + 1):
         req = urllib.request.Request(
             ANTHROPIC_URL,
             data=json.dumps(payload).encode("utf-8"),
@@ -49,8 +56,8 @@ def call_claude(api_key, model, system, user_msg, max_tokens=1200, timeout=90):
             return "".join(b.get("text", "") for b in data.get("content", [])
                            if b.get("type") == "text").strip()
         except urllib.error.HTTPError as e:
-            if e.code == 429 and attempt < 3:
-                time.sleep(10 * (2 ** attempt))
+            if e.code == 429 and attempt < RETRY_429_MAX:
+                time.sleep(RETRY_429_SLEEP_BASE * (2 ** attempt))
                 continue
             raise
 
@@ -80,7 +87,7 @@ def call_azure_openai(cfg, system, user_msg, max_tokens=1200, timeout=90):
         ],
         "max_tokens": max_tokens,
     }
-    for attempt in range(4):
+    for attempt in range(RETRY_429_MAX + 1):
         req = urllib.request.Request(
             url,
             data=json.dumps(payload).encode("utf-8"),
@@ -95,8 +102,8 @@ def call_azure_openai(cfg, system, user_msg, max_tokens=1200, timeout=90):
                 return ""
             return (choices[0].get("message", {}).get("content") or "").strip()
         except urllib.error.HTTPError as e:
-            if e.code == 429 and attempt < 3:
-                time.sleep(10 * (2 ** attempt))
+            if e.code == 429 and attempt < RETRY_429_MAX:
+                time.sleep(RETRY_429_SLEEP_BASE * (2 ** attempt))
                 continue
             raise
 
@@ -204,7 +211,7 @@ def call_azure_ai_inference(cfg, system, user_msg, max_tokens=1200, timeout=90):
 
     def _do_call(api_key):
         client = OpenAI(base_url=base_url, api_key=api_key, timeout=timeout)
-        for attempt in range(4):
+        for attempt in range(RETRY_429_MAX + 1):
             try:
                 resp = client.chat.completions.create(
                     model=deployment,
@@ -217,8 +224,8 @@ def call_azure_ai_inference(cfg, system, user_msg, max_tokens=1200, timeout=90):
                 return (choices[0].message.content or "").strip()
             except Exception as e:  # noqa: BLE001 -- Status auswerten, sonst durchreichen
                 status = _http_status_of(e)
-                if status == 429 and attempt < 3:
-                    time.sleep(10 * (2 ** attempt))
+                if status == 429 and attempt < RETRY_429_MAX:
+                    time.sleep(RETRY_429_SLEEP_BASE * (2 ** attempt))
                     continue
                 raise
 
@@ -262,7 +269,15 @@ def call_azure_ai_inference(cfg, system, user_msg, max_tokens=1200, timeout=90):
 # ---------------------------------------------------------------------------
 # Zentraler LLM-Einstieg: verteilt nach cfg["ai_provider"].
 # ---------------------------------------------------------------------------
-def llm_complete(cfg, system, user_msg, max_tokens=1200, timeout=90):
+def llm_complete(cfg, system, user_msg, max_tokens=1200, timeout=None):
+    # Timeout-Aufloesung (T13): explizites Argument > cfg["timeout"] (aus
+    # LLM_TIMEOUT via backend.config.engine_cfg) > Default 90 s. Damit ist das
+    # App-Setting LLM_TIMEOUT erstmals tatsaechlich wirksam.
+    if timeout is None:
+        try:
+            timeout = int(cfg.get("timeout") or 90)
+        except (TypeError, ValueError):
+            timeout = 90
     provider = (cfg.get("ai_provider") or DEFAULT_AI_PROVIDER).strip().lower()
     if provider == "azure_ai_inference":
         return call_azure_ai_inference(cfg, system, user_msg,

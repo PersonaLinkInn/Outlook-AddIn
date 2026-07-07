@@ -5,8 +5,11 @@
  * Warum browserfrei? Damit die beiden fachlichen Kernstuecke -- (a) das Mapping
  * "/categorize-Ergebnis -> GENAU EINE deutsche Kategorie" und (b) die Uebergangs-
  * regeln nach dem Versand -- headless (Node) beweisbar sind (test/proof_eventcategorize.cjs).
- * Die Office.js-Anbindung (item.categories / masterCategories, LaunchEvents) liegt
- * bewusst getrennt in eventCategorizeRuntime.ts.
+ * Office.js-Anbindungen: manuell via taskpane.ts (Button "Kategorisieren");
+ * server-seitig gespiegelt in engine/mailcategory.py (Paritaets-Waechter
+ * tests/test_mailcategory_parity.py). Der fruehere LaunchEvents-Runtime-Pfad
+ * (eventCategorizeRuntime.ts) wurde entfernt -- das Client-Event
+ * OnNewMessageReceived existiert in Office.js nicht (Befund 2026-07-03).
  *
  * KI-Kennzeichnung (EU AI Act, Art. 50 Transparenz):
  *   KI-gesetzte Kategorien tragen den sichtbaren Praefix KI_KATEGORIE_PREFIX. Dadurch

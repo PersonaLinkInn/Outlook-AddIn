@@ -3,8 +3,8 @@
 > ## ⛔ CLIENT-PFAD OBSOLET (Befund 2026-07-03, Vermerk Gesamtreview 2026-07-07)
 > Der hier beschriebene **LaunchEvents-Weg funktioniert nicht**: das Event `OnNewMessageReceived`
 > **existiert in Office.js nicht** (nur Compose-/Send-Events). Manifest-/Webpack-Einträge wurden am
-> 2026-07-03 wieder entfernt; `src/eventCategorizeRuntime.ts` + `src/eventhandler.html` liegen nur noch
-> als inaktive Referenz im Repo. **Der Auto-Weg ist server-seitig** →
+> 2026-07-03 wieder entfernt; `src/eventCategorizeRuntime.ts` + `src/eventhandler.html` wurden am
+> 2026-07-07 (T14) geloescht (in der Git-Historie erhalten). **Der Auto-Weg ist server-seitig** →
 > `Auto-Kategorisierung-ServerSide-Status.md` + `graph/Subscription-Runbook.md`.
 > **Weiterhin kanonisch gültig** aus diesem Doc: Kategorien-Tabelle, Mapping- und Übergangsregeln
 > (gespiegelt in `engine/mailcategory.py`, Paritäts-Wächter `tests/test_mailcategory_parity.py`)

@@ -39,8 +39,15 @@ log = logging.getLogger("backend.config")
 PILOT_TENANT_ID = "d04b30c6-8122-4f1b-b1a7-588420b2be02"
 
 # Default-Wissensbasis fuer den funktionalen Nachweis (Muster, fiktiv).
+# Im Repo liegt sie unter tests/spike_b/; im DEPLOY-Layout (backend/.deploy/)
+# gibt es kein tests/ -- dort legt build_deploy.ps1 eine wissensbasis.txt ins
+# Staging-Root. Fallback-Reihenfolge (T13): tests-Pfad -> Deploy-Datei -> leer
+# (KNOWLEDGE_PATH-App-Setting ueberschreibt beides).
 _DEFAULT_KB = (Path(__file__).resolve().parent.parent
                / "tests" / "spike_b" / "wissensbasis_sample.txt")
+_DEPLOY_KB = Path(__file__).resolve().parent.parent / "wissensbasis.txt"
+if not _DEFAULT_KB.exists() and _DEPLOY_KB.exists():
+    _DEFAULT_KB = _DEPLOY_KB
 
 
 def _env(name: str, default: str = "") -> str:
@@ -197,7 +204,11 @@ class Settings:
             key = self._fetch_secret_from_vault(self.llm_key_secret_name)
         if not key:
             key = self.anthropic_api_key   # Env-Fallback (lokale Dev)
-        self._llm_key_cache = key
+        # NUR Erfolge cachen (T13): ein transienter Key-Vault-Fehler beim Cold
+        # Start darf die Instanz nicht fuer ihre Lebensdauer keylos machen --
+        # der naechste Aufruf versucht die Aufloesung erneut.
+        if key:
+            self._llm_key_cache = key
         return key
 
     def resolve_azure_ai_key(self) -> str:
@@ -220,7 +231,9 @@ class Settings:
             key = self._fetch_secret_from_vault(self.azure_ai_key_secret_name)
         if not key:
             key = _env("AZURE_AI_KEY")   # Env-Fallback (lokale Dev)
-        self._azure_ai_key_cache = key
+        # NUR Erfolge cachen (T13, s. resolve_llm_key).
+        if key:
+            self._azure_ai_key_cache = key
         return key
 
     def resolve_notification_client_state(self) -> str:
@@ -242,7 +255,10 @@ class Settings:
             val = self._fetch_secret_from_vault(self.notification_client_state_secret_name)
         if not val:
             val = self.notification_client_state_env
-        self._notif_cs_cache = val
+        # NUR Erfolge cachen (T13): sonst bliebe die Verarbeitung nach einem
+        # transienten Vault-Fehler dauerhaft fail-closed bis zum Neustart.
+        if val:
+            self._notif_cs_cache = val
         return val
 
     def engine_cfg(self) -> dict:
@@ -256,6 +272,8 @@ class Settings:
             "anthropic_api_key": self.resolve_llm_key(),
             "model": self.model,
             "rag_backend": self.rag_backend,
+            # LLM_TIMEOUT (Sekunden) -- wird von engine.llm.llm_complete gelesen (T13).
+            "timeout": self.request_timeout,
             # Azure-Zweige (optional, von WS-3/Engine spaeter befuellt):
             "azure_openai_endpoint": _env("AZURE_OPENAI_ENDPOINT"),
             "azure_openai_deployment": _env("AZURE_OPENAI_DEPLOYMENT"),

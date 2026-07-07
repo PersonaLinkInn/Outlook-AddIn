@@ -148,3 +148,6 @@ class TasksResponse(BaseModel):
 class HealthResponse(BaseModel):
     status: str = "ok"
     region: str
+    # Ops-Sichtbarkeit (T13): "ok (N Zeichen)" oder "LEER" -- leere Wissensbasis
+    # im Deploy soll auffallen, nicht still ohne Faktenquelle laufen.
+    wissensbasis: str = ""

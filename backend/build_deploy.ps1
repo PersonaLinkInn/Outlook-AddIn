@@ -73,6 +73,16 @@ $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 [System.IO.File]::WriteAllText((Join-Path $Staging "local.settings.json"), $localSettings, $utf8NoBom)
 Write-Host "[build_deploy] local.settings.json (FUNCTIONS_WORKER_RUNTIME=python, keine Secrets) -> Staging-Root" -ForegroundColor Cyan
 
+# 2c) Wissensbasis ins Staging-Root (T13): der Default-Pfad der App zeigt auf
+#     tests/spike_b/ -- das existiert im Deploy nicht. config.py faellt auf
+#     <root>/wissensbasis.txt zurueck. Ohne diese Datei liefe /draft LEER
+#     (keine Faktenquelle fuer die Zeitzusagen-/Preis-Guardrails).
+#     PILOT: Datei durch die echte Firmen-KB ersetzen ODER KNOWLEDGE_PATH setzen.
+$kbSrc = Join-Path $RepoRoot "tests\spike_b\wissensbasis_sample.txt"
+if (-not (Test-Path $kbSrc)) { throw "Wissensbasis-Quelle fehlt: $kbSrc" }
+Copy-Item $kbSrc (Join-Path $Staging "wissensbasis.txt") -Force
+Write-Host "[build_deploy] wissensbasis.txt (Muster-KB) -> Staging-Root  [PILOT: echte KB einsetzen!]" -ForegroundColor Yellow
+
 # 3) backend/-Paket als Unterordner (NUR die Paket-Module -- explizit, deterministisch).
 #    function_app.py liegt bewusst NUR im Root, NICHT im Paket. tests/, build_deploy.ps1,
 #    README, local.settings, __pycache__ etc. gehoeren NICHT ins Deploy.
@@ -103,7 +113,7 @@ if ($missPkg) { throw "Backend-Paket unvollstaendig, fehlen: $($missPkg -join ',
 # Root-Hygiene: nur erlaubte Eintraege im Staging-Root.
 # local.settings.json gehoert dazu (lokale Sprach-Erkennung; .funcignore haelt sie
 # vom Upload fern) -- sonst wuerde die Stray-Pruefung sie faelschlich verwerfen.
-$allowedRoot = @("function_app.py","host.json","requirements.txt",".funcignore","local.settings.json","backend","engine")
+$allowedRoot = @("function_app.py","host.json","requirements.txt",".funcignore","local.settings.json","wissensbasis.txt","backend","engine")
 $strayRoot = Get-ChildItem -Force $Staging | Where-Object { $allowedRoot -notcontains $_.Name }
 if ($strayRoot) {
     throw "Unerwartete Eintraege im Staging-Root (muessen Pakete bleiben): $($strayRoot.Name -join ', ')"

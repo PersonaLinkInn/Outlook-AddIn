@@ -133,6 +133,22 @@ def create_app(settings: Settings | None = None,
     app.state.validator = validator
     app.state.cfg = cfg
     app.state.knowledge = knowledge
+    # Leere Wissensbasis im Cloud-Betrieb LAUT machen (T13): /draft groundet
+    # dann ohne KB -- Guardrail 1 (Zeitzusagen NUR aus der KB) laeuft ins Leere.
+    if in_azure and not knowledge:
+        log.error("WISSENSBASIS ist LEER (KNOWLEDGE_PATH=%s) -- /draft laeuft "
+                  "ohne Faktenquelle. KNOWLEDGE_PATH-App-Setting setzen oder "
+                  "wissensbasis.txt mitdeployen.", settings.knowledge_path)
+
+    def current_engine_cfg() -> dict:
+        """Engine-cfg mit Selbstheilung (T13): schlug die Key-Vault-Aufloesung
+        beim Start transient fehl (leerer Anthropic-Key), wird sie pro Request
+        erneut versucht -- die Resolver cachen nur ERFOLGE."""
+        c = app.state.cfg
+        if c.get("ai_provider") == "anthropic" and not c.get("anthropic_api_key"):
+            c = settings.engine_cfg()
+            app.state.cfg = c
+        return c
     # Server-seitige Auto-Kategorisierung: die Triage-Funktion + eine Graph-Client-
     # Factory. Tests injizieren einen Fake ueber app.state.graph_client_factory und
     # treiben so die ganze Pipeline durch die Route. Default None -> die Route macht
@@ -236,7 +252,9 @@ def create_app(settings: Settings | None = None,
     # --- Endpunkte -------------------------------------------------------- #
     @app.get("/health", response_model=HealthResponse)
     def health():
-        return {"status": "ok", "region": settings.region}
+        kb = app.state.knowledge
+        return {"status": "ok", "region": settings.region,
+                "wissensbasis": f"ok ({len(kb)} Zeichen)" if kb else "LEER"}
 
     @app.post("/draft", response_model=DraftResponse)
     def draft(req: DraftRequest, request: Request):
@@ -245,7 +263,7 @@ def create_app(settings: Settings | None = None,
             raise ApiError(422, "missing_nutzer_text",
                            "mode=improve erfordert nutzer_text.")
         return call_engine(
-            cid, analyze_and_draft, app.state.cfg, app.state.knowledge,
+            cid, analyze_and_draft, current_engine_cfg(), app.state.knowledge,
             req.mail.von, req.mail.betreff, req.mail.body,
             ton=req.options.ton.value, laenge=req.options.laenge.value,
             sprache=req.options.sprache, varianten=req.options.varianten,
@@ -256,13 +274,13 @@ def create_app(settings: Settings | None = None,
     def summary(req: SummaryRequest, request: Request):
         cid = request.state.correlation_id
         thread = [m.model_dump() for m in req.thread]
-        return call_engine(cid, summarize_thread, app.state.cfg, thread,
+        return call_engine(cid, summarize_thread, current_engine_cfg(), thread,
                            app.state.knowledge, req.sprache)
 
     @app.post("/categorize", response_model=CategorizeResponse)
     def categorize(req: CategorizeRequest, request: Request):
         cid = request.state.correlation_id
-        return call_engine(cid, categorize_mail, app.state.cfg,
+        return call_engine(cid, categorize_mail, current_engine_cfg(),
                            req.mail.von, req.mail.betreff, req.mail.body,
                            req.sprache)
 
@@ -298,14 +316,14 @@ def create_app(settings: Settings | None = None,
         if valid and factory is not None:
             graph = factory()
             background.add_task(process_all, valid, graph,
-                                app.state.categorize_fn, app.state.cfg)
+                                app.state.categorize_fn, current_engine_cfg())
         # 5. Immer sofort 202 (Graph erwartet schnelle Quittung).
         return Response(status_code=202, headers={"X-Correlation-ID": cid})
 
     @app.post("/tasks", response_model=TasksResponse)
     def tasks(req: TasksRequest, request: Request):
         cid = request.state.correlation_id
-        return call_engine(cid, extract_tasks, app.state.cfg,
+        return call_engine(cid, extract_tasks, current_engine_cfg(),
                            req.mail.von, req.mail.betreff, req.mail.body)
 
     return app

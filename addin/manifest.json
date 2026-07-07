@@ -1,0 +1,90 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/teams/v1.17/MicrosoftTeams.schema.json",
+  "manifestVersion": "1.17",
+  "version": "1.0.0",
+  "id": "ff38b235-7328-4ed1-b327-373c6b42a48b",
+  "name": {
+    "short": "PL-EmailAssistant",
+    "full": "PL-EmailAssistant – KI-Assistent"
+  },
+  "description": {
+    "short": "KI-Entwürfe mit 4-Augen-Freigabe",
+    "full": "KI-gestützter E-Mail-Assistent mit EU-Hosting und Vier-Augen-Freigabe vor dem Einfügen"
+  },
+  "icons": {
+    "outline": "assets/icon-outline.png",
+    "color": "assets/icon-color.png"
+  },
+  "accentColor": "#0078D4",
+  "developer": {
+    "name": "EmailAssistant Pilot",
+    "websiteUrl": "https://emailassistdevwebetadaf.z1.web.core.windows.net",
+    "privacyUrl": "https://emailassistdevwebetadaf.z1.web.core.windows.net/privacy.html",
+    "termsOfUseUrl": "https://emailassistdevwebetadaf.z1.web.core.windows.net/tos.html"
+  },
+  "validDomains": ["emailassistdevwebetadaf.z1.web.core.windows.net"],
+  "authorization": {
+    "permissions": {
+      "resourceSpecific": [
+        { "name": "MailboxItem.ReadWrite.User", "type": "Delegated" }
+      ]
+    }
+  },
+  "extensions": [
+    {
+      "requirements": { "scopes": ["mail"] },
+      "runtimes": [
+        {
+          "requirements": {
+            "capabilities": [{ "name": "Mailbox", "minVersion": "1.1" }]
+          },
+          "id": "TaskPaneRuntime",
+          "type": "general",
+          "code": { "page": "https://emailassistdevwebetadaf.z1.web.core.windows.net/taskpane.html" },
+          "lifetime": "short",
+          "actions": [
+            {
+              "id": "ShowTaskPane",
+              "type": "openPage",
+              "pinnable": false,
+              "view": "dashboard"
+            }
+          ]
+        }
+      ],
+      "ribbons": [
+        {
+          "contexts": ["mailRead", "mailCompose"],
+          "tabs": [
+            {
+              "builtInTabId": "TabDefault",
+              "groups": [
+                {
+                  "id": "grpEmailAssistant",
+                  "label": "EmailAssistant",
+                  "controls": [
+                    {
+                      "id": "btnKiAntwort",
+                      "type": "button",
+                      "label": "KI-Antwort",
+                      "icons": [
+                        { "size": 16, "url": "https://emailassistdevwebetadaf.z1.web.core.windows.net/assets/icon-16.png" },
+                        { "size": 32, "url": "https://emailassistdevwebetadaf.z1.web.core.windows.net/assets/icon-32.png" },
+                        { "size": 80, "url": "https://emailassistdevwebetadaf.z1.web.core.windows.net/assets/icon-80.png" }
+                      ],
+                      "supertip": {
+                        "title": "KI-Antwort (Vier-Augen)",
+                        "description": "KI-Entwurf erstellen, pruefen, freigeben und einfuegen"
+                      },
+                      "actionId": "ShowTaskPane"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

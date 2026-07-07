@@ -1,0 +1,26 @@
+# backend/ (WS-2) HTTP-Service -- additiv zu engine/requirements.txt.
+# Engine-Provider-Pakete (anthropic/openai/azure-identity) siehe engine/requirements.txt.
+#
+# DEPLOY-HINWEIS (Azure Functions): Beim "func azure functionapp publish" aus
+# backend/ installiert Oryx AUSSCHLIESSLICH diese Datei. Der Engine-Default-Pfad
+# (ai_provider=anthropic) nutzt reines urllib -> KEIN anthropic-SDK noetig.
+# 'openai' wird fuer den Provider 'azure_ai_inference' (EU-Engine, Mistral-Large-3 via
+# Azure AI Foundry) gebraucht: der OpenAI-kompatible /openai/v1/-Endpunkt laeuft ueber
+# dieses SDK (engine/llm.py::call_azure_ai_inference). AKTIV seit EU-Engine-Cutover
+# (AI_PROVIDER=azure_ai_inference) -- ohne dieses Paket wirft die Engine RuntimeError
+# ("KI-Dienst nicht verfuegbar"), da im Function-App-Deploy nur diese Datei installiert wird.
+fastapi>=0.115
+openai>=1.30            # Provider azure_ai_inference (Mistral, Azure AI Foundry, OpenAI-kompatibel)
+uvicorn>=0.30           # nur lokaler Start (uvicorn backend.app:app); auf Functions traegt der Host
+pydantic>=2.7
+pyjwt[crypto]>=2.8        # JWT + RS256 (cryptography) fuer Token-Validierung (Token-Contract Sec.2)
+httpx>=0.27              # nur fuer Tests (Starlette TestClient)
+
+# --- Azure-Functions-Huelle (Python v2-Programmiermodell, function_app.py) ---
+azure-functions>=1.18    # AsgiFunctionApp (ASGI-Bruecke ueber die FastAPI-App)
+
+# --- Key-Vault-Lesepfad (Fund #1) -- Deploy-/Cloud-Abhaengigkeit, lazy import ---
+# Werden NUR genutzt, wenn KEY_VAULT_URI + LLM_KEY_SECRET_NAME gesetzt sind (Azure).
+# Lazy import in config.py schuetzt den lokalen Start ohne diese Pakete.
+azure-identity>=1.16         # DefaultAzureCredential (Managed Identity)
+azure-keyvault-secrets>=4.8  # SecretClient (LLM-Key aus Key Vault)

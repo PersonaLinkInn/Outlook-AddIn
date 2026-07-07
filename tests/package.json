@@ -1,0 +1,12 @@
+{
+  "name": "emailassistant-frontend-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "qa-verifier: headless Proofs fuer die Task-Pane-Orchestrierung (Ein-Klick-UI seit 2026-07-02; Theme-Views-Suite obsolet -> _obsolete/).",
+  "scripts": {
+    "taskpane-ui": "node proof_taskpane_ui.cjs"
+  },
+  "devDependencies": {
+    "jsdom": "^24.0.0"
+  }
+}

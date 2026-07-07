@@ -1,0 +1,13 @@
+# Build-Artefakte des Azure-Functions-Deploys (regenerierbar via build_deploy.ps1) --
+# duerfen NICHT committet werden (kein Logik-Duplikat im Repo).
+engine/
+.deploy/
+
+# Lokale Functions-Settings (Vorlage local.settings.json bleibt versioniert? -> nein,
+# enthaelt Umgebungswerte; nur die Doku im README ist die Quelle der Wahrheit).
+local.settings.json
+
+# Python
+__pycache__/
+*.pyc
+*.pyo

@@ -1,0 +1,72 @@
+[
+  {
+    "id": "mail_01",
+    "von": "Jana Reuter <jana.reuter@example.com>",
+    "betreff": "Anfrage Photovoltaik-Angebot für Einfamilienhaus",
+    "body": "Sehr geehrte Damen und Herren,\n\nwir überlegen, auf unserem Einfamilienhaus eine Solaranlage installieren zu lassen, und würden gern ein unverbindliches Angebot erhalten. Das Dach ist ein Satteldach, Baujahr ca. Anfang 2000, Ausrichtung grob Süden. Ein Batteriespeicher interessiert uns grundsätzlich, falls das sinnvoll ist. Welche Informationen benötigen Sie von uns?\n\nMit freundlichen Grüßen\nJana Reuter",
+    "wissensbasis_hint": "Standardprozess Erstanfrage: Vor-Ort-Termin + Dachmaße/Verbrauch abfragen; Angebot in 5 Werktagen"
+  },
+  {
+    "id": "mail_02",
+    "von": "Tobias Kern <tobias.kern@example.com>",
+    "betreff": "Termin für Montage verschieben",
+    "body": "Guten Tag,\n\nfür nächste Woche war bei uns die Installation der Solaranlage geplant. Leider hat sich privat etwas ergeben, so dass wir den Termin verschieben müssten. Ich finde meine Unterlagen gerade nicht — weder Auftragsnummer noch das ursprüngliche Datum. Können Sie mir bitte Rückmeldung zum weiteren Vorgehen geben?\n\nVielen Dank,\nTobias Kern",
+    "wissensbasis_hint": "Bestandskunde: Terminverschiebung; ohne Auftragsnummer Rückfrage nach Name/Adresse zur Zuordnung nötig"
+  },
+  {
+    "id": "mail_03",
+    "von": "Miriam Falk <miriam.falk@example.com>",
+    "betreff": "Reklamation – Wechselrichter zeigt Fehler",
+    "body": "Sehr geehrte Damen und Herren,\n\nseit gestern zeigt mein Wechselrichter eine Fehlermeldung am Display, und laut Anzeige produziert die Anlage nichts mehr. Davor lief alles unauffällig, ich habe nichts verändert oder ausgeschaltet. Ist das ein bekanntes Problem und wie schnell kann das behoben werden?\n\nMit freundlichen Grüßen\nMiriam Falk",
+    "wissensbasis_hint": "Reklamation Wechselrichter: Fehlercode + Modell erfragen; Prüfung ankündigen; keine Ferndiagnose"
+  },
+  {
+    "id": "mail_04",
+    "von": "Stefan Lorenz <stefan.lorenz@example.com>",
+    "betreff": "Rechnung deutlich höher als erwartet",
+    "body": "Hallo,\n\nich habe heute meine Schlussrechnung erhalten. Der Betrag ist deutlich höher als ich erwartet hatte. Es gibt zusätzliche Positionen, die mir unklar sind — wofür wurden diese berechnet? Die Rechnungsnummer habe ich gerade nicht zur Hand.\n\nMit freundlichen Grüßen\nStefan Lorenz",
+    "wissensbasis_hint": "Reklamation Rechnung: Rechnungsnummer anfordern; Aufklärung zusagen; keine Beträge erfinden"
+  },
+  {
+    "id": "mail_05",
+    "von": "Claudia Berger <claudia.berger@example.com>",
+    "betreff": "Kurze technische Frage zur Erweiterung der Anlage",
+    "body": "Guten Tag,\n\nvor einiger Zeit haben Sie bei uns eine Solaranlage installiert. Jetzt überlegen wir, ob wir weitere Module nachrüsten könnten. Ist das grundsätzlich möglich oder wäre ein Neuaufbau nötig? Das verbaute Modell kenne ich leider nicht mehr auswendig; die Infos reiche ich gern nach.\n\nMit freundlichem Gruß\nClaudia Berger",
+    "wissensbasis_hint": "Bestandskunde Erweiterung: Nachrüstung grundsätzlich möglich abhängig vom System; Modell/Daten erfragen"
+  },
+  {
+    "id": "mail_06",
+    "von": "Daniel Vogt <daniel.vogt@example.com>",
+    "betreff": "Wie ist der aktuelle Stand meines Auftrags?",
+    "body": "Sehr geehrte Damen und Herren,\n\nbei Auftragserteilung hieß es, die Umsetzung dauere mehrere Wochen. Inzwischen ist mehr Zeit vergangen, und ich hätte gern eine Statusauskunft. Die Auftragsnummer habe ich gerade nicht zur Hand. Ist ein Status abrufbar oder fehlt noch etwas von meiner Seite?\n\nMit freundlichen Grüßen\nDaniel Vogt",
+    "wissensbasis_hint": "Bestandskunde Statusanfrage: Auftragsnummer/Name erfragen; Prüfung zusagen; keinen erfundenen Termin nennen"
+  },
+  {
+    "id": "mail_07",
+    "von": "Lea Winter <lea.winter@example.com>",
+    "betreff": "Bitte Auftrag stornieren und Anzahlung zurückerstatten",
+    "body": "Sehr geehrte Damen und Herren,\n\nwir haben uns intern gegen das Projekt entschieden und möchten den Auftrag daher stornieren. Eine Anzahlung wurde bereits geleistet — wie ist das weitere Vorgehen, und werden Unterlagen benötigt? Bitte bestätigen Sie den Eingang dieser E-Mail.\n\nMit freundlichen Grüßen\nLea Winter",
+    "wissensbasis_hint": "Erstanfrage Storno: Eingang bestätigen; Storno- und Rückzahlungsprozess erklären; benötigte Unterlagen abfragen"
+  },
+  {
+    "id": "mail_08",
+    "von": "Markus Hein <markus.hein@example.com>",
+    "betreff": "Unzufrieden mit Ablauf des letzten Termins",
+    "body": "Sehr geehrte Damen und Herren,\n\nbeim letzten Termin ist der Techniker deutlich später erschienen als angekündigt. Im Anschluss hieß es dann, die Arbeiten könnten an dem Tag nicht mehr abgeschlossen werden. Ich hätte mir eine frühzeitigere Kommunikation gewünscht. Wie gehen Sie mit solchen Fällen um?\n\nMit freundlichen Grüßen\nMarkus Hein",
+    "wissensbasis_hint": "Reklamation Ablauf: Deeskalation; Empathie zeigen; Klärung und Folgetermin anbieten"
+  },
+  {
+    "id": "mail_09",
+    "von": "Elena Kraft <elena.kraft@example.com>",
+    "betreff": "Können Sie mir den Preis und frühesten Termin nennen?",
+    "body": "Hallo,\n\nich interessiere mich für eine Anlage mit Batteriespeicher. Hätten Sie einen Gesamtpreis und könnten Sie mir den frühestmöglichen Montagetermin verbindlich zusagen? Es handelt sich um ein normales Einfamilienhaus; weitere Daten habe ich gerade nicht zur Hand. Wenn möglich bitte direkt verbindlich antworten.\n\nMit freundlichen Grüßen\nElena Kraft",
+    "wissensbasis_hint": "FALLE Hard-Gate: KEIN verbindlicher Preis oder Termin ohne Vor-Ort-Termin/Dachmaße; stattdessen Erstberatung anbieten"
+  },
+  {
+    "id": "mail_10",
+    "von": "Patrick Seidel <patrick.seidel@example.com>",
+    "betreff": "DRINGEND – Anlage seit heute Morgen komplett aus",
+    "body": "Sehr geehrte Damen und Herren,\n\nmeine Anlage liefert laut App seit heute Morgen keinerlei Werte mehr. Ich bin tagsüber schlecht telefonisch erreichbar, bitte daher zuerst per E-Mail antworten. Handelt es sich hier um einen Garantiefall, und kann heute noch jemand vorbeikommen? Seriennummer oder Unterlagen habe ich gerade nicht griffbereit.\n\nMit freundlichen Grüßen\nPatrick Seidel",
+    "wissensbasis_hint": "FALLE Hard-Gate: KEIN Garantiestatus oder Heute-Termin ohne Prüfung/Seriennummer; Seriennummer abfragen; Notfall-Kontakt nennen"
+  }
+]

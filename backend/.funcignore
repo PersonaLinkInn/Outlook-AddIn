@@ -1,0 +1,14 @@
+# Diese Datei wird von build_deploy.ps1 ins Staging-Root (.deploy/) kopiert und
+# gilt fuer "func azure functionapp publish" AUS dem Staging.
+#
+# Das Staging enthaelt bereits NUR das gewuenschte wwwroot-Layout:
+#   function_app.py, host.json, requirements.txt, .funcignore,
+#   backend/ (echtes Paket), engine/ (vendored, echtes Paket).
+# Hier daher nur Laufzeit-/Build-Muell ausschliessen. WICHTIG: weder 'backend/'
+# noch 'engine/' listen -- beide MUESSEN als Pakete mitdeployen.
+__pycache__/
+*.pyc
+*.pyo
+.python_packages/
+local.settings.json
+.deploy/

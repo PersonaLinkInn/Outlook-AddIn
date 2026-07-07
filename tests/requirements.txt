@@ -1,0 +1,13 @@
+# WS-5 Testabhaengigkeiten (qa-verifier, Revier tests/)
+#
+# Lauf:   python -m pip install -r tests/requirements.txt
+#         python -m pytest tests/ -v
+#
+# Engine-/Backend-Laufzeit (FastAPI, PyJWT[crypto], pydantic) kommt aus
+# backend/requirements.txt; hier nur die reinen Test-Tools.
+pytest>=8.0
+httpx>=0.27          # von fastapi.testclient (Starlette TestClient) benoetigt
+# Bereits ueber backend/requirements.txt abgedeckt, hier zur Klarheit gelistet:
+#   fastapi
+#   pyjwt[crypto]     # cryptography fuer RS256-Test-JWKS
+#   pydantic>=2

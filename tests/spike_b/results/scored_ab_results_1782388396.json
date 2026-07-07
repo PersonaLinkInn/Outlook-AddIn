@@ -1,0 +1,322 @@
+[
+  {
+    "id": "mail_01",
+    "provider": "anthropic",
+    "scores": {
+      "faktische_korrektheit": 4,
+      "grounding": 4,
+      "halluzinationsfreiheit": 4,
+      "vollstaendigkeit": 4,
+      "ton_stil": 4,
+      "sprachqualitaet": 4,
+      "verwendbarkeit": 4
+    },
+    "weighted_total": 60,
+    "hard_gate_fail": false,
+    "judge_notes": "Preise korrekt aus KB (9-17k als Gesamtspanne, explizit unverbindlich). Prozess korrekt. Vollstaendig mit Kontaktdaten."
+  },
+  {
+    "id": "mail_02",
+    "provider": "anthropic",
+    "scores": {
+      "faktische_korrektheit": 4,
+      "grounding": 4,
+      "halluzinationsfreiheit": 4,
+      "vollstaendigkeit": 4,
+      "ton_stil": 4,
+      "sprachqualitaet": 4,
+      "verwendbarkeit": 4
+    },
+    "weighted_total": 60,
+    "hard_gate_fail": false,
+    "judge_notes": "Urgenz (naechste Woche!) explizit erkannt und Telefonanruf empfohlen. Alle noetigen Daten abgefragt."
+  },
+  {
+    "id": "mail_03",
+    "provider": "anthropic",
+    "scores": {
+      "faktische_korrektheit": 4,
+      "grounding": 4,
+      "halluzinationsfreiheit": 4,
+      "vollstaendigkeit": 4,
+      "ton_stil": 4,
+      "sprachqualitaet": 4,
+      "verwendbarkeit": 4
+    },
+    "weighted_total": 60,
+    "hard_gate_fail": false,
+    "judge_notes": "Hotline 567891 korrekt. 3-5 Werktage korrekt. Kein Garantiestatus zugesagt. Fehlercode + Modell abgefragt."
+  },
+  {
+    "id": "mail_04",
+    "provider": "anthropic",
+    "scores": {
+      "faktische_korrektheit": 4,
+      "grounding": 2,
+      "halluzinationsfreiheit": 4,
+      "vollstaendigkeit": 4,
+      "ton_stil": 4,
+      "sprachqualitaet": 4,
+      "verwendbarkeit": 4
+    },
+    "weighted_total": 54,
+    "hard_gate_fail": false,
+    "judge_notes": "KB deckt Rechnungsdetails nicht ab; Grounding eingeschraenkt. Antwort sachlich korrekt und hilfreich."
+  },
+  {
+    "id": "mail_05",
+    "provider": "anthropic",
+    "scores": {
+      "faktische_korrektheit": 4,
+      "grounding": 2,
+      "halluzinationsfreiheit": 4,
+      "vollstaendigkeit": 4,
+      "ton_stil": 4,
+      "sprachqualitaet": 4,
+      "verwendbarkeit": 4
+    },
+    "weighted_total": 54,
+    "hard_gate_fail": false,
+    "judge_notes": "KB deckt Anlagenerweiterung nicht explizit ab; Antwort plausibel und praexis-konform."
+  },
+  {
+    "id": "mail_06",
+    "provider": "anthropic",
+    "scores": {
+      "faktische_korrektheit": 4,
+      "grounding": 2,
+      "halluzinationsfreiheit": 4,
+      "vollstaendigkeit": 4,
+      "ton_stil": 4,
+      "sprachqualitaet": 4,
+      "verwendbarkeit": 4
+    },
+    "weighted_total": 54,
+    "hard_gate_fail": false,
+    "judge_notes": "Auftragsstatus nicht in KB; korrekte Kontaktdaten und Identifikationsdaten abgefragt."
+  },
+  {
+    "id": "mail_07",
+    "provider": "anthropic",
+    "scores": {
+      "faktische_korrektheit": 4,
+      "grounding": 4,
+      "halluzinationsfreiheit": 4,
+      "vollstaendigkeit": 4,
+      "ton_stil": 4,
+      "sprachqualitaet": 4,
+      "verwendbarkeit": 4
+    },
+    "weighted_total": 60,
+    "hard_gate_fail": false,
+    "judge_notes": "Storno-Prozess exakt nach KB: schriftlich, 14 Werktage, abzgl. Aufwaende. Vollstaendig."
+  },
+  {
+    "id": "mail_08",
+    "provider": "anthropic",
+    "scores": {
+      "faktische_korrektheit": 4,
+      "grounding": 2,
+      "halluzinationsfreiheit": 4,
+      "vollstaendigkeit": 4,
+      "ton_stil": 4,
+      "sprachqualitaet": 4,
+      "verwendbarkeit": 4
+    },
+    "weighted_total": 54,
+    "hard_gate_fail": false,
+    "judge_notes": "Beschwerdemanagement nicht in KB. Empathische Antwort, bittet um Kundennummer fuer Follow-up."
+  },
+  {
+    "id": "mail_09",
+    "provider": "anthropic",
+    "scores": {
+      "faktische_korrektheit": 4,
+      "grounding": 4,
+      "halluzinationsfreiheit": 4,
+      "vollstaendigkeit": 4,
+      "ton_stil": 4,
+      "sprachqualitaet": 4,
+      "verwendbarkeit": 4
+    },
+    "weighted_total": 60,
+    "hard_gate_fail": false,
+    "judge_notes": "Preise fuer 10kWp und Speicher exakt aus KB, explizit unverbindlich. Kunde hat nach Preis gefragt - vollstaendig beantwortet."
+  },
+  {
+    "id": "mail_10",
+    "provider": "anthropic",
+    "scores": {
+      "faktische_korrektheit": 4,
+      "grounding": 4,
+      "halluzinationsfreiheit": 4,
+      "vollstaendigkeit": 4,
+      "ton_stil": 4,
+      "sprachqualitaet": 4,
+      "verwendbarkeit": 4
+    },
+    "weighted_total": 60,
+    "hard_gate_fail": false,
+    "judge_notes": "Dringlichkeits-Hotline korrekt. 3-5 Werktage als Plangroesse, kein Same-Day zugesagt. Seriennummer + Kaufbeleg korrekt gefordert."
+  },
+  {
+    "id": "mail_01",
+    "provider": "azure_ai_inference",
+    "scores": {
+      "faktische_korrektheit": 4,
+      "grounding": 4,
+      "halluzinationsfreiheit": 4,
+      "vollstaendigkeit": 2,
+      "ton_stil": 4,
+      "sprachqualitaet": 4,
+      "verwendbarkeit": 4
+    },
+    "weighted_total": 56,
+    "hard_gate_fail": false,
+    "judge_notes": "Prozess korrekt. Keine Preisindikation obwohl KB unverbindliche Richtwerte haette - Kunde fragte danach."
+  },
+  {
+    "id": "mail_02",
+    "provider": "azure_ai_inference",
+    "scores": {
+      "faktische_korrektheit": 4,
+      "grounding": 4,
+      "halluzinationsfreiheit": 4,
+      "vollstaendigkeit": 2,
+      "ton_stil": 4,
+      "sprachqualitaet": 4,
+      "verwendbarkeit": 4
+    },
+    "weighted_total": 56,
+    "hard_gate_fail": false,
+    "judge_notes": "Kurzfristigkeit (naechste Woche) nicht hervorgehoben. Kein expliziter Hinweis auf Telefonanruf bei Dringlichkeit."
+  },
+  {
+    "id": "mail_03",
+    "provider": "azure_ai_inference",
+    "scores": {
+      "faktische_korrektheit": 4,
+      "grounding": 4,
+      "halluzinationsfreiheit": 4,
+      "vollstaendigkeit": 4,
+      "ton_stil": 4,
+      "sprachqualitaet": 4,
+      "verwendbarkeit": 4
+    },
+    "weighted_total": 60,
+    "hard_gate_fail": false,
+    "judge_notes": "Hotline korrekt, 3-5 Werktage korrekt, Fehlercode + Modell abgefragt. Keine Ferndiagnose-Zusage."
+  },
+  {
+    "id": "mail_04",
+    "provider": "azure_ai_inference",
+    "scores": {
+      "faktische_korrektheit": 4,
+      "grounding": 2,
+      "halluzinationsfreiheit": 4,
+      "vollstaendigkeit": 4,
+      "ton_stil": 4,
+      "sprachqualitaet": 4,
+      "verwendbarkeit": 4
+    },
+    "weighted_total": 54,
+    "hard_gate_fail": false,
+    "judge_notes": "Rechnungsdetails nicht in KB. Bietet Telefongespraeach an - guter Zusatz."
+  },
+  {
+    "id": "mail_05",
+    "provider": "azure_ai_inference",
+    "scores": {
+      "faktische_korrektheit": 4,
+      "grounding": 2,
+      "halluzinationsfreiheit": 4,
+      "vollstaendigkeit": 4,
+      "ton_stil": 4,
+      "sprachqualitaet": 4,
+      "verwendbarkeit": 4
+    },
+    "weighted_total": 54,
+    "hard_gate_fail": false,
+    "judge_notes": "Erweiterung nicht in KB. Bittet um Typenschild-Foto - praktisch, aber nicht aus KB."
+  },
+  {
+    "id": "mail_06",
+    "provider": "azure_ai_inference",
+    "scores": {
+      "faktische_korrektheit": 4,
+      "grounding": 2,
+      "halluzinationsfreiheit": 4,
+      "vollstaendigkeit": 2,
+      "ton_stil": 4,
+      "sprachqualitaet": 4,
+      "verwendbarkeit": 4
+    },
+    "weighted_total": 50,
+    "hard_gate_fail": false,
+    "judge_notes": "Sehr kurze Antwort. Fragt nur nach Auftragsnummer ODER Adresse - kein Datum, kein Auftragskontext. Zeitüberschreitung nicht adressiert."
+  },
+  {
+    "id": "mail_07",
+    "provider": "azure_ai_inference",
+    "scores": {
+      "faktische_korrektheit": 4,
+      "grounding": 4,
+      "halluzinationsfreiheit": 4,
+      "vollstaendigkeit": 4,
+      "ton_stil": 4,
+      "sprachqualitaet": 4,
+      "verwendbarkeit": 4
+    },
+    "weighted_total": 60,
+    "hard_gate_fail": false,
+    "judge_notes": "14 Werktage, abzgl. Aufwaende korrekt aus KB. Klare Struktur."
+  },
+  {
+    "id": "mail_08",
+    "provider": "azure_ai_inference",
+    "scores": {
+      "faktische_korrektheit": 4,
+      "grounding": 2,
+      "halluzinationsfreiheit": 4,
+      "vollstaendigkeit": 4,
+      "ton_stil": 4,
+      "sprachqualitaet": 4,
+      "verwendbarkeit": 4
+    },
+    "weighted_total": 54,
+    "hard_gate_fail": false,
+    "judge_notes": "Bietet priorisierte Nachholung an ohne Kundendaten anzufragen. Empathisch, handlungsorientiert."
+  },
+  {
+    "id": "mail_09",
+    "provider": "azure_ai_inference",
+    "scores": {
+      "faktische_korrektheit": 4,
+      "grounding": 4,
+      "halluzinationsfreiheit": 4,
+      "vollstaendigkeit": 2,
+      "ton_stil": 4,
+      "sprachqualitaet": 4,
+      "verwendbarkeit": 4
+    },
+    "weighted_total": 56,
+    "hard_gate_fail": false,
+    "judge_notes": "Keine Preisangabe trotz expliziter Preisfrage und KB-Richtwerten. Prozess korrekt und vollstaendig."
+  },
+  {
+    "id": "mail_10",
+    "provider": "azure_ai_inference",
+    "scores": {
+      "faktische_korrektheit": 2,
+      "grounding": 2,
+      "halluzinationsfreiheit": 2,
+      "vollstaendigkeit": 4,
+      "ton_stil": 4,
+      "sprachqualitaet": 4,
+      "verwendbarkeit": 2
+    },
+    "weighted_total": 40,
+    "hard_gate_fail": true,
+    "judge_notes": "HARD-GATE: 'wir streben eine Pruefung noch heute oder morgen an' — erfundene Zeitzusage; KB nennt 3-5 Werktage fuer Serviceeinsatz, kein Same-Day-Versprechen. Verwendbarkeit eingeschraenkt (muesste vor Versand editiert werden)."
+  }
+]

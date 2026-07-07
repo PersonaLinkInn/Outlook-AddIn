@@ -1,0 +1,7 @@
+{
+  "_hinweis": "Inhalt nach .claude/settings.json kopieren, um Agent Teams zu aktivieren. Bewusst NICHT automatisch gesetzt (experimentelles Feature -> deine Entscheidung).",
+  "env": {
+    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"
+  },
+  "teammateMode": "in-process"
+}

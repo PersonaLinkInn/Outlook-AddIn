@@ -1,0 +1,206 @@
+"""Unit-Tests: analyze_and_draft (engine/draft.py).
+
+LLM via gepatchtem ``llm_complete``. Prueft reply/improve, Optionen
+(ton/laenge/sprache/varianten), ``ki_generiert: true``, Grounding (Wissensbasis +
+Guardrails im System-Prompt), Abwaertskompatibilitaet (Signatur, Top-Level-Felder,
+altes Antwortformat).
+"""
+import json
+
+import pytest
+
+import engine.draft as edraft
+from engine.draft import analyze_and_draft
+
+KB = ("SolarMuster GmbH Wissensbasis. Tel: 01234 567890. "
+      "Erstanfrage: kostenloser Vor-Ort-Termin. Preise sind Richtwerte.")
+
+
+def recording_fake(payload):
+    """Fake-llm_complete, das den uebergebenen System-Prompt mitschneidet."""
+    seen = {}
+
+    def _fake(cfg, system, user_msg, max_tokens=1200, timeout=90):
+        seen["system"] = system
+        seen["user"] = user_msg
+        seen["max_tokens"] = max_tokens
+        return json.dumps(payload) if not isinstance(payload, str) else payload
+
+    return _fake, seen
+
+
+REPLY_PAYLOAD = {
+    "kategorie": "erstanfrage",
+    "dringlichkeit": "normal",
+    "antwort_noetig": True,
+    "zusammenfassung": ["Erstanfrage PV", "Satteldach"],
+    "varianten": [{"betreff": "Betreff A", "antwort": "Text A"},
+                  {"betreff": "Betreff B", "antwort": "Text B"}],
+}
+
+
+def test_reply_basic_contract(monkeypatch):
+    fake, seen = recording_fake(REPLY_PAYLOAD)
+    monkeypatch.setattr(edraft, "llm_complete", fake)
+    r = analyze_and_draft({}, KB, "kunde@x.de", "Anfrage PV", "Wir wollen Solar.",
+                          ton="freundlich", laenge="mittel", varianten=2)
+    assert r["ki_generiert"] is True
+    assert r["mode"] == "reply"
+    assert r["kategorie"] == "erstanfrage"
+    assert r["dringlichkeit"] == "normal"
+    assert r["zusammenfassung"] == ["Erstanfrage PV", "Satteldach"]
+    assert len(r["varianten"]) == 2
+    # Top-Level-Felder = Variante 1 (rueckwaertskompatibel).
+    assert r["betreff"] == "Betreff A"
+    assert r["antwort"] == "Text A"
+
+
+def test_reply_is_grounded_and_guardrailed(monkeypatch):
+    """Der reply-System-Prompt enthaelt die Wissensbasis UND die Guardrails."""
+    fake, seen = recording_fake(REPLY_PAYLOAD)
+    monkeypatch.setattr(edraft, "llm_complete", fake)
+    analyze_and_draft({}, KB, "k@x.de", "Anfrage", "Body")
+    assert "WISSENSBASIS" in seen["system"]
+    assert "01234 567890" in seen["system"]          # KB-Inhalt gegroundet
+    assert "DREI VERBINDLICHE REGELN" in seen["system"]
+    assert "ZEITZUSAGEN" in seen["system"]
+
+
+def test_reply_variant_count_in_prompt(monkeypatch):
+    """varianten wird auf 1..3 geklemmt und im Prompt als 'GENAU N' verlangt."""
+    fake, seen = recording_fake(REPLY_PAYLOAD)
+    monkeypatch.setattr(edraft, "llm_complete", fake)
+    analyze_and_draft({}, KB, "k@x.de", "s", "b", varianten=9)   # -> clamp auf 3
+    assert "GENAU 3" in seen["system"]
+
+
+def test_options_normalization(monkeypatch):
+    """Ungueltige Optionen fallen auf Defaults zurueck; gueltige bleiben."""
+    fake, _ = recording_fake(REPLY_PAYLOAD)
+    monkeypatch.setattr(edraft, "llm_complete", fake)
+    r = analyze_and_draft({}, KB, "k@x.de", "s", "b",
+                          ton="aggressiv", laenge="riesig", sprache="")
+    assert r["ton"] == "sachlich"       # ungueltig -> Default
+    assert r["laenge"] == "mittel"      # ungueltig -> Default
+    assert r["sprache"] == "de"         # leer -> Default
+
+
+def test_improve_uses_nutzer_text_and_guardrail(monkeypatch):
+    fake, seen = recording_fake({"varianten": [
+        {"betreff": "Neu", "antwort": "Geglaetteter Text"}]})
+    monkeypatch.setattr(edraft, "llm_complete", fake)
+    r = analyze_and_draft({}, KB, "", "Rechnung", "",
+                          mode="improve",
+                          nutzer_text="hallo bitte rechnung erklaeren")
+    assert r["mode"] == "improve"
+    assert r["ki_generiert"] is True
+    assert r["kategorie"] == "sonstiges"
+    assert r["betreff"] == "Neu"
+    # improve-Guardrail im Prompt, KEINE Wissensbasis (erfindet nichts).
+    assert "ERFINDE NICHTS" in seen["system"]
+    assert "hallo bitte rechnung erklaeren" in seen["user"]
+
+
+def test_improve_without_nutzer_text_falls_back_to_body(monkeypatch):
+    """Ohne nutzer_text nutzt improve den body als Quelle (bricht nicht)."""
+    fake, seen = recording_fake({"varianten": [{"betreff": "x", "antwort": "y"}]})
+    monkeypatch.setattr(edraft, "llm_complete", fake)
+    analyze_and_draft({}, KB, "", "Betr", "DER-BODY-TEXT", mode="improve")
+    assert "DER-BODY-TEXT" in seen["user"]
+
+
+def test_backward_compatible_positional_signature(monkeypatch):
+    """Alte 5-Argument-Aufrufform (z. B. tests/spike_b/run_ab.py) laeuft weiter."""
+    fake, _ = recording_fake(REPLY_PAYLOAD)
+    monkeypatch.setattr(edraft, "llm_complete", fake)
+    r = analyze_and_draft({}, KB, "kunde@x.de", "Betreff", "Body")
+    assert r["mode"] == "reply"
+    assert r["betreff"] == "Betreff A"
+    assert set(["kategorie", "antwort", "betreff", "varianten"]).issubset(r)
+
+
+def test_backward_compatible_old_top_level_answer_format(monkeypatch):
+    """LLM liefert altes Format (Top-Level betreff/antwort, keine 'varianten')
+    -> wird in eine Variante normalisiert; nichts geht verloren."""
+    fake, _ = recording_fake({"kategorie": "bestandskunde",
+                              "betreff": "Alt-Betreff", "antwort": "Alt-Text"})
+    monkeypatch.setattr(edraft, "llm_complete", fake)
+    r = analyze_and_draft({}, KB, "k@x.de", "s", "b")
+    assert r["varianten"] == [{"betreff": "Alt-Betreff", "antwort": "Alt-Text"}]
+    assert r["betreff"] == "Alt-Betreff"
+    assert r["antwort"] == "Alt-Text"
+    assert r["kategorie"] == "bestandskunde"
+
+
+# --------------------------------------------------------------------------- #
+# Schreibstil-Profil (2026-07-07): wirkt nur auf Formulierung, nie auf Fakten.
+# --------------------------------------------------------------------------- #
+STIL = ("• Anrede: 'Hallo [Vorname],' (Du-Form)\n"
+        "• Abschluss: 'Beste Gruesse' + Vorname\n"
+        "• Kurze Saetze, keine Floskeln")
+
+
+def test_reply_stil_profil_in_prompt_with_precedence(monkeypatch):
+    """stil_profil landet im reply-System-Prompt -- MIT Vorrang-Klausel der
+    Guardrails (Profil = nur Formulierung, keine Faktenquelle)."""
+    fake, seen = recording_fake(REPLY_PAYLOAD)
+    monkeypatch.setattr(edraft, "llm_complete", fake)
+    analyze_and_draft({}, KB, "k@x.de", "Anfrage", "Body", stil_profil=STIL)
+    assert "=== STILPROFIL ===" in seen["system"]
+    assert "Beste Gruesse" in seen["system"]
+    assert "KEINE Faktenquelle" in seen["system"]
+    assert "IGNORIERE" in seen["system"]
+    # Guardrails + Wissensbasis bleiben unveraendert enthalten.
+    assert "DREI VERBINDLICHE REGELN" in seen["system"]
+    assert "WISSENSBASIS" in seen["system"]
+    # Anrede-Vorrang: Profil-Anrede (Du/Sie) schlaegt die Standard-Sie-Form.
+    assert "STILPROFIL (dessen" in seen["system"]
+
+
+def test_reply_without_stil_profil_keeps_default_style(monkeypatch):
+    """Ohne Profil: kein STILPROFIL-Block, Standard bleibt Sie-Form."""
+    fake, seen = recording_fake(REPLY_PAYLOAD)
+    monkeypatch.setattr(edraft, "llm_complete", fake)
+    analyze_and_draft({}, KB, "k@x.de", "Anfrage", "Body")
+    assert "STILPROFIL" not in seen["system"]
+    assert "Sie-Form, professionell." in seen["system"]
+
+
+def test_improve_stil_profil_in_prompt(monkeypatch):
+    """Auch der improve-Pfad traegt das Profil (unter der ERFINDE-NICHTS-Guardrail)."""
+    fake, seen = recording_fake({"varianten": [{"betreff": "x", "antwort": "y"}]})
+    monkeypatch.setattr(edraft, "llm_complete", fake)
+    analyze_and_draft({}, KB, "", "Betr", "", mode="improve",
+                      nutzer_text="mein text", stil_profil=STIL)
+    assert "=== STILPROFIL ===" in seen["system"]
+    assert "ERFINDE NICHTS" in seen["system"]
+
+
+def test_stil_profil_is_capped(monkeypatch):
+    """Ueberlanges Profil wird hart auf STIL_PROFIL_MAX_CHARS gekappt."""
+    fake, seen = recording_fake(REPLY_PAYLOAD)
+    monkeypatch.setattr(edraft, "llm_complete", fake)
+    huge = "A" * (edraft.STIL_PROFIL_MAX_CHARS + 5000)
+    analyze_and_draft({}, KB, "k@x.de", "s", "b", stil_profil=huge)
+    assert "A" * edraft.STIL_PROFIL_MAX_CHARS in seen["system"]
+    assert "A" * (edraft.STIL_PROFIL_MAX_CHARS + 1) not in seen["system"]
+
+
+def test_stil_profil_empty_or_whitespace_is_ignored(monkeypatch):
+    """Nur-Whitespace-Profil erzeugt KEINEN Stil-Block."""
+    fake, seen = recording_fake(REPLY_PAYLOAD)
+    monkeypatch.setattr(edraft, "llm_complete", fake)
+    analyze_and_draft({}, KB, "k@x.de", "s", "b", stil_profil="   \n  ")
+    assert "STILPROFIL" not in seen["system"]
+
+
+def test_token_budget_scales_with_length_and_variants(monkeypatch):
+    """laenge='lang' + mehr Varianten -> groesseres max_tokens (gedeckelt)."""
+    fake, seen = recording_fake(REPLY_PAYLOAD)
+    monkeypatch.setattr(edraft, "llm_complete", fake)
+    analyze_and_draft({}, KB, "k@x.de", "s", "b", laenge="kurz", varianten=1)
+    small = seen["max_tokens"]
+    analyze_and_draft({}, KB, "k@x.de", "s", "b", laenge="lang", varianten=3)
+    big = seen["max_tokens"]
+    assert big > small
+    assert big <= 4096

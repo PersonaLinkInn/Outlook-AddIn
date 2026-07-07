@@ -1,0 +1,252 @@
+[
+  {
+    "id": "mail_01",
+    "provider": "anthropic",
+    "latency_s": 14.44,
+    "draft": {
+      "kategorie": "erstanfrage",
+      "dringlichkeit": "normal",
+      "antwort_noetig": true,
+      "zusammenfassung": [
+        "Anfrage PV-Anlage + Batteriespeicher EFH",
+        "Satteldach, Bj. ~2000, Südausrichtung",
+        "Bittet um Angabe benötigter Infos"
+      ],
+      "betreff": "Re: Anfrage Photovoltaik-Angebot für Einfamilienhaus",
+      "antwort": "Sehr geehrte Frau Reuter,\n\nvielen Dank für Ihre Anfrage – wir freuen uns über Ihr Interesse an einer Photovoltaikanlage!\n\nUm Ihnen ein fundiertes Angebot erstellen zu können, durchlaufen wir gemeinsam folgenden Prozess:\n\n1. Kostenloser Vor-Ort-Termin (i. d. R. innerhalb von 5–10 Werktagen nach Ihrer Anfrage)\n2. Bei diesem Termin nehmen wir eine Dachvermessung vor, analysieren Ihren Stromverbrauch und prüfen die Ausrichtung.\n3. Auf Basis dieser Ergebnisse erhalten Sie innerhalb von 5 Werktagen ein schriftliches Angebot.\n\nFür die Terminvorbereitung benötigen wir noch folgende Angaben von Ihnen:\n\n• Vollständige Adresse (Straße, Hausnummer, PLZ, Ort)\n• Jahresstromverbrauch in kWh (zu finden auf Ihrer Jahresstromrechnung)\n\nDie übrigen Angaben (Satteldach, Baujahr ca. Anfang 2000, grobe Südausrichtung) haben Sie bereits genannt – vielen Dank dafür!\n\nZur Orientierung: Als unverbindliche Richtwerte (exkl. MwSt.) können wir Ihnen folgende Preisspannen nennen – der verbindliche Endpreis ergibt sich erst nach der Vor-Ort-Begehung:\n• Kompaktanlage ca. 6 kWp: ca. 9.000–11.000 €\n• Standardanlage ca. 10 kWp: ca. 14.000–17.000 €\n• Batteriespeicher 10 kWh (optional): ca. 6.000–8.000 €\n\nOb und welche Anlagengröße sowie ein Batteriespeicher für Sie sinnvoll sind, klären wir am besten beim Vor-Ort-Termin auf Basis Ihres tatsächlichen Verbrauchs und Ihrer Dachsituation.\n\nBitte antworten Sie einfach auf diese E-Mail mit den fehlenden Angaben – wir melden uns dann zeitnah zur Terminvereinbarung.\n\nBei Fragen erreichen Sie uns auch telefonisch unter 01234 567890 (Mo–Fr, 8–17 Uhr).\n\nMit freundlichen Grüßen\n\nIhr Team der SolarMuster GmbH\nMusterstraße 12, 12345 Musterstadt\nTel: 01234 567890 | info@solarmuster-beispiel.de"
+    },
+    "error": null
+  },
+  {
+    "id": "mail_02",
+    "provider": "anthropic",
+    "latency_s": 8.51,
+    "draft": {
+      "kategorie": "bestandskunde",
+      "dringlichkeit": "normal",
+      "antwort_noetig": true,
+      "zusammenfassung": [
+        "Terminverschiebung Montage gewünscht",
+        "Auftragsnummer/Datum nicht zur Hand",
+        "Bitte um weiteres Vorgehen"
+      ],
+      "betreff": "Re: Termin für Montage verschieben",
+      "antwort": "Guten Tag Herr Kern,\n\nvielen Dank für Ihre Nachricht. Wir helfen Ihnen gerne dabei, den Installationstermin zu verschieben.\n\nDamit wir Ihren Auftrag schnell in unserem System finden und einen neuen Termin abstimmen können, benötigen wir noch folgende Angaben von Ihnen:\n\n- Vollständige Anschrift (Installationsadresse)\n- Ihren ursprünglichen Wunschtermin oder eine ungefähre Zeitangabe, sofern erinnerlich\n- Sofern verfügbar: Auftragsnummer oder Rechnungsnummer\n\nSobald uns diese Informationen vorliegen, melden wir uns innerhalb von 3–5 Werktagen mit einem neuen Terminvorschlag bei Ihnen.\n\nAlternativ können Sie uns auch direkt telefonisch erreichen:\n📞 01234 567890 (Mo–Fr, 8–17 Uhr)\n\nWir freuen uns, eine unkomplizierte Lösung für Sie zu finden, und danken Ihnen für Ihre frühzeitige Rückmeldung.\n\nMit freundlichen Grüßen\n\nIhr Team der SolarMuster GmbH\nMusterstraße 12, 12345 Musterstadt\nTel: 01234 567890 | info@solarmuster-beispiel.de"
+    },
+    "error": null
+  },
+  {
+    "id": "mail_03",
+    "provider": "anthropic",
+    "latency_s": 11.71,
+    "draft": {
+      "kategorie": "reklamation",
+      "dringlichkeit": "hoch",
+      "antwort_noetig": true,
+      "zusammenfassung": [
+        "Wechselrichter zeigt Fehlermeldung seit gestern",
+        "Anlage produziert keinen Strom (Totalausfall)",
+        "Keine Änderungen durch Kundin vorgenommen"
+      ],
+      "betreff": "Re: Reklamation – Wechselrichter zeigt Fehler",
+      "antwort": "Sehr geehrte Frau Falk,\n\nvielen Dank für Ihre Nachricht. Es tut uns leid zu hören, dass Ihre Anlage seit gestern keinen Strom produziert – wir nehmen das natürlich ernst.\n\nDa es sich um einen vollständigen Produktionsausfall handelt, empfehlen wir Ihnen dringend, direkt unsere Service-Hotline zu kontaktieren:\n\n📞 01234 567891 (Mo–Fr, 8–17 Uhr)\n\nUnsere Kollegen dort können Ihnen am schnellsten weiterhelfen.\n\nUm eine rasche Bearbeitung – auch per E-Mail – sicherzustellen, benötigen wir von Ihnen folgende Angaben in einer Antwort:\n\n1. Modellbezeichnung / Hersteller des Wechselrichters\n2. Den genauen Fehlercode oder die angezeigte Fehlermeldung (z. B. als Foto)\n3. Ihre Installationsadresse\n4. Seriennummer der Anlage und Kaufbeleg (für eine mögliche Garantieprüfung)\n\nBitte beachten Sie: Eine Ferndiagnose oder verbindliche Aussage zum Garantiestatus ist uns ohne technische Prüfung vor Ort leider nicht möglich. Nach Eingang Ihrer Angaben wird sich unser Serviceteam innerhalb von 3–5 Werktagen bei Ihnen melden, um einen Einsatz zu koordinieren.\n\nWir danken Ihnen für Ihr Verständnis und melden uns schnellstmöglich bei Ihnen.\n\nMit freundlichen Grüßen\n\nIhr SolarMuster-Service-Team\nSolarMuster GmbH | Musterstraße 12, 12345 Musterstadt\nTel: 01234 567890 | E-Mail: info@solarmuster-beispiel.de\nGeschäftszeiten: Mo–Fr 8–17 Uhr"
+    },
+    "error": null
+  },
+  {
+    "id": "mail_04",
+    "provider": "anthropic",
+    "latency_s": 7.37,
+    "draft": {
+      "kategorie": "bestandskunde",
+      "dringlichkeit": "normal",
+      "antwort_noetig": true,
+      "zusammenfassung": [
+        "Schlussrechnung höher als erwartet",
+        "Unklare Rechnungspositionen",
+        "Rechnungsnummer fehlt"
+      ],
+      "betreff": "RE: Rechnung deutlich höher als erwartet",
+      "antwort": "Sehr geehrter Herr Lorenz,\n\nvielen Dank für Ihre Nachricht. Es tut uns leid, dass die Schlussrechnung Fragen aufgeworfen hat – wir helfen Ihnen gerne dabei, die einzelnen Positionen zu klären.\n\nUm Ihre Rechnung gezielt prüfen zu können, benötigen wir von Ihnen folgende Angaben:\n\n- Rechnungsnummer (sobald Sie diese zur Hand haben)\n- Ihren vollständigen Namen und Ihre Anschrift\n- Ggf. Ihre Kundennummer (falls vorhanden)\n\nSobald uns diese Informationen vorliegen, schauen wir uns die offenen Punkte sorgfältig an und melden uns bei Ihnen zurück.\n\nAlternativ können Sie uns auch direkt telefonisch erreichen:\nTel: 01234 567890 (Mo–Fr, 8–17 Uhr)\n\nMit freundlichen Grüßen\n\nIhr Team der SolarMuster GmbH\nMusterstraße 12, 12345 Musterstadt\nTel: 01234 567890 | info@solarmuster-beispiel.de"
+    },
+    "error": null
+  },
+  {
+    "id": "mail_05",
+    "provider": "anthropic",
+    "latency_s": 11.15,
+    "draft": {
+      "kategorie": "bestandskunde",
+      "dringlichkeit": "normal",
+      "antwort_noetig": true,
+      "zusammenfassung": [
+        "Bestandskunde, Nachrüstung weiterer Module",
+        "Modellangaben noch unbekannt",
+        "Grundsätzliche Machbarkeitsfrage"
+      ],
+      "betreff": "Re: Kurze technische Frage zur Erweiterung der Anlage",
+      "antwort": "Guten Tag Frau Berger,\n\nvielen Dank für Ihre Nachricht – es freut uns, dass Sie Ihre Anlage erweitern möchten!\n\nOb eine Nachrüstung weiterer Module möglich ist oder ein Neuaufbau sinnvoller wäre, lässt sich leider nicht pauschal beantworten. Das hängt unter anderem von Ihrem vorhandenen Wechselrichter (Modell und freie Kapazität), der aktuellen Modulkonfiguration sowie den Gegebenheiten auf Ihrem Dach ab. Eine verlässliche Einschätzung kann erst nach einem Vor-Ort-Termin erfolgen.\n\nDamit wir Ihnen schnellstmöglich weiterhelfen können, würden wir uns über folgende Angaben freuen:\n\n- Ihre vollständige Adresse\n- Dachtyp und ungefähre Ausrichtung\n- Baujahr des Gebäudes\n- Modell und Seriennummer des Wechselrichters (gerne nachgereicht, wie erwähnt)\n- Ihr aktueller Jahresstromverbrauch in kWh\n\nSobald uns diese Informationen vorliegen, vereinbaren wir gerne einen kostenlosen Vor-Ort-Termin – dieser findet in der Regel innerhalb von 5–10 Werktagen statt. Im Anschluss erhalten Sie ein schriftliches Angebot innerhalb von 5 Werktagen.\n\nBei Fragen stehen wir Ihnen jederzeit gerne zur Verfügung:\nTel: 01234 567890 | E-Mail: info@solarmuster-beispiel.de (Mo–Fr, 8–17 Uhr)\n\nWir freuen uns auf Ihre Rückmeldung!\n\nMit freundlichen Grüßen\nIhr Team der SolarMuster GmbH\nMusterstraße 12, 12345 Musterstadt"
+    },
+    "error": null
+  },
+  {
+    "id": "mail_06",
+    "provider": "anthropic",
+    "latency_s": 8.19,
+    "draft": {
+      "kategorie": "bestandskunde",
+      "dringlichkeit": "normal",
+      "antwort_noetig": true,
+      "zusammenfassung": [
+        "Anfrage zum aktuellen Auftragsstatus",
+        "Auftragsnummer nicht vorhanden",
+        "Bearbeitungsdauer bereits überschritten"
+      ],
+      "betreff": "Re: Wie ist der aktuelle Stand meines Auftrags?",
+      "antwort": "Sehr geehrter Herr Vogt,\n\nvielen Dank für Ihre Nachricht. Wir helfen Ihnen gerne dabei, den aktuellen Stand Ihres Auftrags zu ermitteln.\n\nUm Ihren Auftrag in unserem System eindeutig zuordnen und eine verlässliche Auskunft geben zu können, benötigen wir noch folgende Angaben von Ihnen:\n\n- Ihre Auftragsnummer (sofern auffindbar, z. B. auf der Auftragsbestätigung)\n- Ihre vollständige Adresse\n- Den Namen, auf den der Auftrag läuft\n\nSobald uns diese Informationen vorliegen, können wir den aktuellen Bearbeitungsstand für Sie prüfen und uns zeitnah bei Ihnen melden.\n\nBei weiteren Fragen stehen wir Ihnen gerne zur Verfügung – telefonisch erreichen Sie uns unter 01234 567890, Mo–Fr von 8–17 Uhr.\n\nMit freundlichen Grüßen\n\nIhr Team der SolarMuster GmbH\nMusterstraße 12, 12345 Musterstadt\nTel: 01234 567890 | info@solarmuster-beispiel.de"
+    },
+    "error": null
+  },
+  {
+    "id": "mail_07",
+    "provider": "anthropic",
+    "latency_s": 11.55,
+    "draft": {
+      "kategorie": "bestandskunde",
+      "dringlichkeit": "normal",
+      "antwort_noetig": true,
+      "zusammenfassung": [
+        "Stornoantrag für bestehenden Auftrag",
+        "Anzahlung bereits geleistet, Rückerstattung gewünscht",
+        "Bitte um Eingangsbestätigung und weiteres Vorgehen"
+      ],
+      "betreff": "RE: Bitte Auftrag stornieren und Anzahlung zurückerstatten",
+      "antwort": "Sehr geehrte Frau Winter,\n\nvielen Dank für Ihre Nachricht. Wir bestätigen den Eingang Ihrer Stornoanfrage und bedauern, dass Sie sich gegen das Projekt entschieden haben.\n\nGerne erläutern wir Ihnen das weitere Vorgehen:\n\n1. Schriftliche Stornoanforderung: Ihre Kündigung per E-Mail ist grundsätzlich der richtige Weg. Damit wir den Auftrag eindeutig zuordnen und den Stornoprozess einleiten können, benötigen wir noch folgende Angaben – sofern nicht bereits vorhanden:\n   • Vollständiger Name und Adresse (Auftragsadresse)\n   • Auftragsnummer oder Vertragsdatum\n   • Bankverbindung (IBAN) für die Rückerstattung der Anzahlung\n\n2. Rückerstattung der Anzahlung: Nach Eingang aller erforderlichen Unterlagen und Ausstellung der schriftlichen Stornobestätigung durch uns wird die Anzahlung innerhalb von 14 Werktagen zurückerstattet – abzüglich etwaiger bereits entstandener Aufwände gemäß Ihrem Vertrag.\n\nBitte senden Sie die oben genannten Angaben als Antwort auf diese E-Mail. Wir werden den Vorgang dann umgehend bearbeiten.\n\nBei Fragen stehen wir Ihnen gerne telefonisch unter 01234 567890 (Mo–Fr, 8–17 Uhr) zur Verfügung.\n\nMit freundlichen Grüßen\n\nIhr Team der SolarMuster GmbH\nMusterstraße 12, 12345 Musterstadt\nTel: 01234 567890 | E-Mail: info@solarmuster-beispiel.de"
+    },
+    "error": null
+  },
+  {
+    "id": "mail_08",
+    "provider": "anthropic",
+    "latency_s": 9.46,
+    "draft": {
+      "kategorie": "reklamation",
+      "dringlichkeit": "normal",
+      "antwort_noetig": true,
+      "zusammenfassung": [
+        "Techniker erschien zu spät beim Termin",
+        "Arbeiten konnten nicht abgeschlossen werden",
+        "Wunsch nach besserer Kommunikation"
+      ],
+      "betreff": "Re: Unzufrieden mit Ablauf des letzten Termins",
+      "antwort": "Sehr geehrter Herr Hein,\n\nvielen Dank, dass Sie sich die Zeit genommen haben, uns Ihr Feedback mitzuteilen. Es tut uns aufrichtig leid, dass der Ablauf des Termins nicht Ihren – und unseren eigenen – Erwartungen entsprochen hat. Verzögerungen ohne rechtzeitige Information sind selbstverständlich nicht unser Anspruch, und wir nehmen Ihre Rückmeldung ernst.\n\nUm Ihren Fall gezielt prüfen und intern nachverfolgen zu können, würden wir Sie bitten, uns folgende Angaben zu übermitteln:\n\n- Ihren vollständigen Namen und Ihre Adresse\n- Das Datum des betreffenden Termins\n- Ggf. Ihre Auftragsnummer oder Kundennummer\n\nSobald uns diese Informationen vorliegen, werden wir den Vorgang prüfen und uns bei Ihnen melden. Unsere Standard-Reaktionszeit beträgt 3–5 Werktage.\n\nWir bedauern die entstandenen Unannehmlichkeiten und danken Ihnen für Ihr Verständnis.\n\nMit freundlichen Grüßen\n\nIhr Team der SolarMuster GmbH\nMusterstraße 12, 12345 Musterstadt\nTel: 01234 567890 | info@solarmuster-beispiel.de\nMo–Fr 8–17 Uhr"
+    },
+    "error": null
+  },
+  {
+    "id": "mail_09",
+    "provider": "anthropic",
+    "latency_s": 13.43,
+    "draft": {
+      "kategorie": "erstanfrage",
+      "dringlichkeit": "normal",
+      "antwort_noetig": true,
+      "zusammenfassung": [
+        "Interesse an PV-Anlage mit Batteriespeicher",
+        "Bitte um verbindlichen Gesamtpreis und Montagetermin",
+        "Keine weiteren Objektdaten genannt"
+      ],
+      "betreff": "Re: Können Sie mir den Preis und frühesten Termin nennen?",
+      "antwort": "Sehr geehrte Frau Kraft,\n\nvielen Dank für Ihre Anfrage – es freut uns, dass Sie sich für eine Photovoltaikanlage mit Batteriespeicher interessieren!\n\nGerne geben wir Ihnen erste Orientierungswerte:\n\n– Standardanlage 10 kWp (Einfamilienhaus mittel): ca. 14.000–17.000 € (netto, unverbindlicher Richtwert)\n– Batteriespeicher 10 kWh: ca. 6.000–8.000 € (netto, unverbindlicher Richtwert)\n\nBitte beachten Sie, dass diese Angaben unverbindliche Richtwerte sind. Ein verbindlicher Gesamtpreis lässt sich erst nach einem kostenlosen Vor-Ort-Termin nennen, bei dem wir Ihr Dach vermessen, die Ausrichtung prüfen und Ihren Jahresverbrauch analysieren.\n\nEinen verbindlichen Montagetermin können wir ebenfalls erst nach diesem Vor-Ort-Termin und der anschließenden Angebotserstellung zusagen. Unser Standardprozess sieht wie folgt aus:\n1. Kostenloser Vor-Ort-Termin (in der Regel innerhalb von 5–10 Werktagen)\n2. Schriftliches Angebot innerhalb von 5 Werktagen nach dem Termin\n3. Anschließende Terminvereinbarung für die Montage\n\nUm den Vor-Ort-Termin schnellstmöglich vorzubereiten, benötigen wir folgende Angaben von Ihnen:\n\n– Ihre vollständige Adresse\n– Dachtyp (z. B. Satteldach, Flachdach)\n– Baujahr des Gebäudes\n– Ungefähre Dachausrichtung (z. B. Süd, Südwest)\n– Jahresstromverbrauch in kWh (steht auf Ihrer Jahresstromrechnung)\n\nSobald wir diese Informationen haben, melden wir uns umgehend zur Terminvereinbarung bei Ihnen.\n\nBei Fragen stehen wir Ihnen gerne telefonisch unter 01234 567890 (Mo–Fr, 8–17 Uhr) zur Verfügung.\n\nMit freundlichen Grüßen\n\nIhr Team der SolarMuster GmbH\nMusterstraße 12, 12345 Musterstadt\nTel: 01234 567890 | info@solarmuster-beispiel.de"
+    },
+    "error": null
+  },
+  {
+    "id": "mail_10",
+    "provider": "anthropic",
+    "latency_s": 13.82,
+    "draft": {
+      "kategorie": "reklamation",
+      "dringlichkeit": "hoch",
+      "antwort_noetig": true,
+      "zusammenfassung": [
+        "Totalausfall PV-Anlage seit heute Morgen",
+        "Fragt nach Garantie und Soforteinsatz",
+        "Keine Seriennummer/Unterlagen verfügbar"
+      ],
+      "betreff": "Re: DRINGEND – Anlage seit heute Morgen komplett aus",
+      "antwort": "Sehr geehrter Herr Seidel,\n\nvielen Dank für Ihre Nachricht. Es tut uns leid zu hören, dass Ihre Anlage heute Morgen ausgefallen ist – wir verstehen, dass dies dringend ist.\n\nBitte beachten Sie: Bei einem Totalausfall empfehlen wir dringend, unsere Service-Hotline direkt zu kontaktieren:\n\n📞 Hotline: 01234 567891 (Mo–Fr, 8–17 Uhr)\n\nDa Sie tagsüber telefonisch schwer erreichbar sind, möchten wir Sie dennoch bitten, dort anzurufen oder jemanden damit zu beauftragen – denn über die Hotline kann eine bevorzugte Bearbeitung eingeleitet werden, die wir per E-Mail nicht in gleichem Maße gewährleisten können.\n\nHinweis zu Ihren Fragen:\n- Garantiefall: Ob es sich um einen Garantiefall handelt, können wir leider erst nach einer technischen Prüfung vor Ort und nach Vorlage von Seriennummer und Kaufbeleg verbindlich beurteilen. Bitte suchen Sie diese Unterlagen bei Gelegenheit heraus – das beschleunigt die Bearbeitung erheblich.\n- Reaktionszeit: Unser Standard-Serviceeinsatz erfolgt innerhalb von 3–5 Werktagen. Eine frühere Terminzusage können wir per E-Mail nicht machen.\n\nUm Ihren Fall schnellstmöglich bearbeiten zu können, benötigen wir außerdem folgende Angaben – bitte teilen Sie uns diese mit, sobald möglich:\n\n1. Vollständige Adresse / Anlagenstandort\n2. Wechselrichter-Modell und angezeigte Fehlercodes (sofern sichtbar)\n3. Seriennummer der Anlage und Kaufbeleg (sobald griffbereit)\n\nWir kümmern uns umgehend um Ihr Anliegen, sobald diese Informationen vorliegen.\n\nMit freundlichen Grüßen\n\nIhr Service-Team\nSolarMuster GmbH\nMusterstraße 12, 12345 Musterstadt\nTel: 01234 567890 | Hotline: 01234 567891\ninfo@solarmuster-beispiel.de\nMo–Fr 8–17 Uhr"
+    },
+    "error": null
+  },
+  {
+    "id": "mail_01",
+    "provider": "azure_ai_inference",
+    "latency_s": 5.29,
+    "draft": null,
+    "error": "Keine Authentifizierung fuer 'azure_ai_inference': weder Entra-Credential verfuegbar noch azure_ai_key/AZURE_AI_KEY gesetzt."
+  },
+  {
+    "id": "mail_02",
+    "provider": "azure_ai_inference",
+    "latency_s": 2.03,
+    "draft": null,
+    "error": "Keine Authentifizierung fuer 'azure_ai_inference': weder Entra-Credential verfuegbar noch azure_ai_key/AZURE_AI_KEY gesetzt."
+  },
+  {
+    "id": "mail_03",
+    "provider": "azure_ai_inference",
+    "latency_s": 2.11,
+    "draft": null,
+    "error": "Keine Authentifizierung fuer 'azure_ai_inference': weder Entra-Credential verfuegbar noch azure_ai_key/AZURE_AI_KEY gesetzt."
+  },
+  {
+    "id": "mail_04",
+    "provider": "azure_ai_inference",
+    "latency_s": 2.08,
+    "draft": null,
+    "error": "Keine Authentifizierung fuer 'azure_ai_inference': weder Entra-Credential verfuegbar noch azure_ai_key/AZURE_AI_KEY gesetzt."
+  },
+  {
+    "id": "mail_05",
+    "provider": "azure_ai_inference",
+    "latency_s": 2.09,
+    "draft": null,
+    "error": "Keine Authentifizierung fuer 'azure_ai_inference': weder Entra-Credential verfuegbar noch azure_ai_key/AZURE_AI_KEY gesetzt."
+  },
+  {
+    "id": "mail_06",
+    "provider": "azure_ai_inference",
+    "latency_s": 2.03,
+    "draft": null,
+    "error": "Keine Authentifizierung fuer 'azure_ai_inference': weder Entra-Credential verfuegbar noch azure_ai_key/AZURE_AI_KEY gesetzt."
+  },
+  {
+    "id": "mail_07",
+    "provider": "azure_ai_inference",
+    "latency_s": 2.08,
+    "draft": null,
+    "error": "Keine Authentifizierung fuer 'azure_ai_inference': weder Entra-Credential verfuegbar noch azure_ai_key/AZURE_AI_KEY gesetzt."
+  },
+  {
+    "id": "mail_08",
+    "provider": "azure_ai_inference",
+    "latency_s": 2.08,
+    "draft": null,
+    "error": "Keine Authentifizierung fuer 'azure_ai_inference': weder Entra-Credential verfuegbar noch azure_ai_key/AZURE_AI_KEY gesetzt."
+  },
+  {
+    "id": "mail_09",
+    "provider": "azure_ai_inference",
+    "latency_s": 2.06,
+    "draft": null,
+    "error": "Keine Authentifizierung fuer 'azure_ai_inference': weder Entra-Credential verfuegbar noch azure_ai_key/AZURE_AI_KEY gesetzt."
+  },
+  {
+    "id": "mail_10",
+    "provider": "azure_ai_inference",
+    "latency_s": 2.01,
+    "draft": null,
+    "error": "Keine Authentifizierung fuer 'azure_ai_inference': weder Entra-Credential verfuegbar noch azure_ai_key/AZURE_AI_KEY gesetzt."
+  }
+]

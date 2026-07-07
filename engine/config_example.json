@@ -1,0 +1,10 @@
+{
+  "_comment": "Keine echten Secrets hier - Keys aus Env-Variablen oder Azure Key Vault",
+  "ai_provider": "azure_ai_inference",
+  "azure_ai_base_url": "https://<foundry-resource>.services.ai.azure.com/api/projects/<project>/openai/v1/",
+  "azure_ai_deployment": "Mistral-Large-3",
+  "azure_ai_key": "aus AZURE_AI_KEY env (nur falls kein Entra)",
+  "anthropic_api_key": "aus ANTHROPIC_API_KEY env",
+  "model": "claude-sonnet-4-6",
+  "rag_backend": "local"
+}

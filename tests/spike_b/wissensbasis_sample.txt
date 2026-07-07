@@ -1,0 +1,35 @@
+SolarMuster GmbH – Interne Wissensbasis (Muster, fiktiv)
+
+== UNTERNEHMEN ==
+SolarMuster GmbH, Musterstraße 12, 12345 Musterstadt
+Tel: 01234 567890 | E-Mail: info@solarmuster-beispiel.de
+Geschäftszeiten: Mo–Fr 8–17 Uhr
+
+== PROZESS ERSTANFRAGE ==
+1. Kunde nimmt Kontakt auf (Mail/Tel).
+2. Wir vereinbaren einen kostenlosen Vor-Ort-Termin (i. d. R. innerhalb 5–10 Werktage).
+3. Beim Termin: Dachvermessung, Verbrauchsanalyse (Jahresstromrechnung), Südausrichtung prüfen.
+4. Schriftliches Angebot folgt innerhalb 5 Werktage nach Termin.
+Benötigte Kundendaten vorab: Adresse, Dachtyp, Baujahr, ungefähre Ausrichtung, Jahresverbrauch kWh.
+
+== PRODUKTE (Auswahl, Preise als Richtwert exkl. MwSt.) ==
+- Kompaktanlage 6 kWp (Einfamilienhaus klein): ca. 9.000–11.000 €
+- Standardanlage 10 kWp (Einfamilienhaus mittel): ca. 14.000–17.000 €
+- Batteriespeicher 10 kWh (Zubehör): ca. 6.000–8.000 € (Marktpreise variieren)
+Hinweis: Endpreis erst nach Vor-Ort-Begehung; Preisangaben sind unverbindliche Richtwerte.
+
+== GARANTIE & GEWÄHRLEISTUNG ==
+- Module: 25 Jahre Leistungsgarantie (Hersteller), 10 Jahre Produktgarantie
+- Wechselrichter: 5–10 Jahre (je Hersteller), Verlängerung möglich
+- Montage/Installation: 2 Jahre gesetzliche Gewährleistung (SolarMuster GmbH)
+Garantiefall: Seriennummer + Kaufbeleg erforderlich; Prüfung durch Techniker vor Ort nötig.
+Kein Garantiestatus ohne technische Prüfung zusagbar.
+
+== REKLAMATION / SERVICE ==
+Fehler an Anlage: Fehlercode + Wechselrichter-Modell mitteilen → Serviceeinsatz in 3–5 Werktagen.
+Dringend (Totalausfall): Hotline 01234 567891 (Mo–Fr 8–17 Uhr).
+Keine Ferndiagnosen; kein Garantiestatus ohne Seriennummer und Prüfung.
+
+== STORNO ==
+Auftragsrücknahme bis Montagestart: schriftlich per Mail mit Kundendaten.
+Anzahlung: Rückerstattung innerhalb 14 Werktage nach Stornobestätigung (abzgl. etwaiger Aufwände).

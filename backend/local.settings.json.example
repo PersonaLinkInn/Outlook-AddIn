@@ -1,0 +1,14 @@
+{
+  "_comment": "VERSIONIERTE VORLAGE -- kopiere nach 'local.settings.json' und fuelle die Platzhalter LOKAL. KEINE echten Secrets hier. Auf Azure setzt die Infra (Bicep) diese als App-Settings; der LLM-Key kommt NUR aus dem Key Vault (KEY_VAULT_URI + LLM_KEY_SECRET_NAME, Managed Identity).",
+  "IsEncrypted": false,
+  "Values": {
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "FUNCTIONS_WORKER_RUNTIME": "python",
+    "KEY_VAULT_URI": "<https://<vault-name>.vault.azure.net/>",
+    "LLM_KEY_SECRET_NAME": "<llm-api-key>",
+    "BACKEND_AUDIENCE": "<api://7a7936e4-...>",
+    "TENANT_ID": "<tenant-guid>",
+    "CORS_ALLOWED_ORIGINS": "<https://localhost:3000>",
+    "SERVICE_REGION": "germanywestcentral"
+  }
+}

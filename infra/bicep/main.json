@@ -1,0 +1,1105 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "_generator": {
+      "name": "bicep",
+      "version": "0.44.1.10279",
+      "templateHash": "11930756472619777679"
+    }
+  },
+  "parameters": {
+    "environmentName": {
+      "type": "string",
+      "allowedValues": [
+        "dev",
+        "pilot"
+      ],
+      "metadata": {
+        "description": "Kurzname der Umgebung — steuert Naming, Tags und getrennte Vaults."
+      }
+    },
+    "location": {
+      "type": "string",
+      "defaultValue": "germanywestcentral",
+      "allowedValues": [
+        "germanywestcentral",
+        "swedencentral"
+      ],
+      "metadata": {
+        "description": "EU-Region. Default = Germany West Central (DE-Jurisdiktion, konsistent zur Mistral-DataZone). Alternativ Sweden Central. Beide EU-Data-Zone."
+      }
+    },
+    "namePrefix": {
+      "type": "string",
+      "defaultValue": "emailassist",
+      "minLength": 3,
+      "maxLength": 11,
+      "metadata": {
+        "description": "Projekt-/Namenspräfix (klein, alphanumerisch)."
+      }
+    },
+    "tenantId": {
+      "type": "string",
+      "defaultValue": "d04b30c6-8122-4f1b-b1a7-588420b2be02",
+      "metadata": {
+        "description": "Entra-Tenant (Pilot). Quelle: docs/Entra-App-Setup.md."
+      }
+    },
+    "backendAudience": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Audience (Application ID URI, z. B. api://<backend-app-id>, ODER die Backend-App-/Client-ID) gegen die das Backend eingehende Add-in-Tokens validiert. >>> MIT WS-4 (graph-integrator) ZU BESTAETIGEN <<<. Leer lassen, bis die Backend-Entra-App registriert ist (siehe scripts/register-backend-entra-app.ps1)."
+      }
+    },
+    "expectedIssuer": {
+      "type": "string",
+      "defaultValue": "[format('https://login.microsoftonline.com/{0}/v2.0', parameters('tenantId'))]",
+      "metadata": {
+        "description": "Erwarteter Token-Issuer (v2.0). Default = Single-Tenant-Pilot. Fuer Multi-Tenant spaeter auf den /common- bzw. /organizations-Issuer umstellen."
+      }
+    },
+    "llmKeySecretName": {
+      "type": "string",
+      "defaultValue": "llm-api-key",
+      "metadata": {
+        "description": "Name des Key-Vault-Secrets mit dem aktiven LLM-Key (interim: Anthropic; EU-Engine-Key spaeter). Wert wird NICHT hier gesetzt."
+      }
+    },
+    "secretsAdminObjectId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Object-ID eines Admins/einer Gruppe, die zusaetzlich \"Key Vault Secrets Officer\" erhaelt (zum Setzen/Rotieren von Secrets). Leer = ueberspringen (dann via az-CLI-Identitaet rotieren, siehe Runbook)."
+      }
+    },
+    "frontendDeployerObjectId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "WS-A: Object-ID des Frontend-Deployers (User/Gruppe/SP), der per \"Storage Blob Data Contributor\" keyless ins $web des Static-Website-Kontos hochlaedt. Leer = es wird secretsAdminObjectId verwendet (i. d. R. dieselbe Deploy-Identitaet)."
+      }
+    },
+    "maxInstanceCount": {
+      "type": "int",
+      "defaultValue": 40,
+      "minValue": 1,
+      "maxValue": 1000,
+      "metadata": {
+        "description": "Maximale Instanzzahl (Flex Consumption)."
+      }
+    },
+    "instanceMemoryMB": {
+      "type": "int",
+      "defaultValue": 2048,
+      "allowedValues": [
+        512,
+        2048,
+        4096
+      ],
+      "metadata": {
+        "description": "Instanz-Speicher (MB) fuer Flex Consumption."
+      }
+    },
+    "aiProvider": {
+      "type": "string",
+      "defaultValue": "anthropic",
+      "allowedValues": [
+        "anthropic",
+        "azure_ai_inference"
+      ],
+      "metadata": {
+        "description": "LLM-Provider-Auswahl: \"anthropic\" (Default/Standard, US-Interim) oder \"azure_ai_inference\" (EU-residente Mistral-Engine ueber Azure AI Foundry, DataZone Germany West Central). App-Setting-gesteuert, kein Code-Hardcode. Anthropic bleibt Standard, bis das EU-Gate faellt (s. docs/EU-Engine-Plan.md). Umschalten: infra/Deploy-Runbook.md \"Provider auf EU umschalten\"."
+      }
+    },
+    "azureAiBaseUrl": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Foundry-Projekt-Endpoint (OpenAI-SDK-kompatibel, base_url) fuer den EU-Provider. Bekannter Wert (Mistral-Large-3, DataZone GWC): https://personalink-resource.services.ai.azure.com/api/projects/personalink/openai/v1/ -- s. env/*.bicepparam. Nur wirksam wenn aiProvider=azure_ai_inference."
+      }
+    },
+    "azureAiDeployment": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Foundry-Deployment-/Model-Name fuer den EU-Provider, z. B. Mistral-Large-3. Nur wirksam wenn aiProvider=azure_ai_inference."
+      }
+    }
+  },
+  "variables": {
+    "suffix": "[uniqueString(resourceGroup().id, parameters('environmentName'))]",
+    "suffix6": "[take(variables('suffix'), 6)]",
+    "tags": {
+      "project": "EmailAssistant-AddIn",
+      "workstream": "WS-3-infra",
+      "environment": "[parameters('environmentName')]",
+      "dataResidency": "EU",
+      "managedBy": "bicep"
+    },
+    "storageName": "[toLower(take(format('{0}{1}st{2}', parameters('namePrefix'), parameters('environmentName'), variables('suffix6')), 24))]",
+    "staticSiteName": "[toLower(take(format('{0}{1}web{2}', parameters('namePrefix'), parameters('environmentName'), variables('suffix6')), 24))]",
+    "keyVaultName": "[toLower(take(format('{0}{1}kv{2}', parameters('namePrefix'), parameters('environmentName'), variables('suffix')), 24))]",
+    "functionAppName": "[toLower(format('{0}-{1}-func-{2}', parameters('namePrefix'), parameters('environmentName'), variables('suffix6')))]",
+    "planName": "[format('{0}-{1}-plan', parameters('namePrefix'), parameters('environmentName'))]",
+    "logAnalyticsName": "[format('{0}-{1}-log', parameters('namePrefix'), parameters('environmentName'))]",
+    "appInsightsName": "[format('{0}-{1}-appi', parameters('namePrefix'), parameters('environmentName'))]",
+    "deployContainerName": "app-package"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "monitoring",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "tags": {
+            "value": "[variables('tags')]"
+          },
+          "logAnalyticsName": {
+            "value": "[variables('logAnalyticsName')]"
+          },
+          "appInsightsName": {
+            "value": "[variables('appInsightsName')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.44.1.10279",
+              "templateHash": "17641086629898768417"
+            }
+          },
+          "parameters": {
+            "location": {
+              "type": "string",
+              "metadata": {
+                "description": "EU-Region."
+              }
+            },
+            "tags": {
+              "type": "object",
+              "metadata": {
+                "description": "Ressourcen-Tags."
+              }
+            },
+            "logAnalyticsName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name des Log-Analytics-Workspace."
+              }
+            },
+            "appInsightsName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name der Application-Insights-Ressource."
+              }
+            },
+            "retentionInDays": {
+              "type": "int",
+              "defaultValue": 30,
+              "minValue": 30,
+              "maxValue": 730,
+              "metadata": {
+                "description": "Aufbewahrung der Logs in Tagen (Datenminimierung — Default 30)."
+              }
+            }
+          },
+          "resources": [
+            {
+              "type": "Microsoft.OperationalInsights/workspaces",
+              "apiVersion": "2023-09-01",
+              "name": "[parameters('logAnalyticsName')]",
+              "location": "[parameters('location')]",
+              "tags": "[parameters('tags')]",
+              "properties": {
+                "sku": {
+                  "name": "PerGB2018"
+                },
+                "retentionInDays": "[parameters('retentionInDays')]",
+                "features": {
+                  "enableLogAccessUsingOnlyResourcePermissions": true
+                }
+              }
+            },
+            {
+              "type": "Microsoft.Insights/components",
+              "apiVersion": "2020-02-02",
+              "name": "[parameters('appInsightsName')]",
+              "location": "[parameters('location')]",
+              "tags": "[parameters('tags')]",
+              "kind": "web",
+              "properties": {
+                "Application_Type": "web",
+                "WorkspaceResourceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('logAnalyticsName'))]",
+                "IngestionMode": "LogAnalytics",
+                "publicNetworkAccessForIngestion": "Enabled",
+                "publicNetworkAccessForQuery": "Enabled"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('logAnalyticsName'))]"
+              ]
+            }
+          ],
+          "outputs": {
+            "appInsightsName": {
+              "type": "string",
+              "value": "[parameters('appInsightsName')]"
+            },
+            "appInsightsConnectionString": {
+              "type": "string",
+              "value": "[reference(resourceId('Microsoft.Insights/components', parameters('appInsightsName')), '2020-02-02').ConnectionString]"
+            },
+            "logAnalyticsId": {
+              "type": "string",
+              "value": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('logAnalyticsName'))]"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "keyvault",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "tags": {
+            "value": "[variables('tags')]"
+          },
+          "keyVaultName": {
+            "value": "[variables('keyVaultName')]"
+          },
+          "tenantId": {
+            "value": "[parameters('tenantId')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.44.1.10279",
+              "templateHash": "9117750187297683977"
+            }
+          },
+          "parameters": {
+            "location": {
+              "type": "string",
+              "metadata": {
+                "description": "EU-Region."
+              }
+            },
+            "tags": {
+              "type": "object",
+              "metadata": {
+                "description": "Ressourcen-Tags."
+              }
+            },
+            "keyVaultName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name des Key Vault (global eindeutig, <=24 Zeichen)."
+              }
+            },
+            "tenantId": {
+              "type": "string",
+              "metadata": {
+                "description": "Entra-Tenant des Vaults."
+              }
+            }
+          },
+          "resources": [
+            {
+              "type": "Microsoft.KeyVault/vaults",
+              "apiVersion": "2023-07-01",
+              "name": "[parameters('keyVaultName')]",
+              "location": "[parameters('location')]",
+              "tags": "[parameters('tags')]",
+              "properties": {
+                "tenantId": "[parameters('tenantId')]",
+                "sku": {
+                  "family": "A",
+                  "name": "standard"
+                },
+                "enableRbacAuthorization": true,
+                "enableSoftDelete": true,
+                "softDeleteRetentionInDays": 90,
+                "enablePurgeProtection": true,
+                "publicNetworkAccess": "Enabled",
+                "networkAcls": {
+                  "defaultAction": "Allow",
+                  "bypass": "AzureServices"
+                }
+              }
+            }
+          ],
+          "outputs": {
+            "keyVaultName": {
+              "type": "string",
+              "value": "[parameters('keyVaultName')]"
+            },
+            "keyVaultUri": {
+              "type": "string",
+              "value": "[reference(resourceId('Microsoft.KeyVault/vaults', parameters('keyVaultName')), '2023-07-01').vaultUri]"
+            },
+            "keyVaultId": {
+              "type": "string",
+              "value": "[resourceId('Microsoft.KeyVault/vaults', parameters('keyVaultName'))]"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "storage",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "tags": {
+            "value": "[variables('tags')]"
+          },
+          "storageName": {
+            "value": "[variables('storageName')]"
+          },
+          "deployContainerName": {
+            "value": "[variables('deployContainerName')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.44.1.10279",
+              "templateHash": "18270636418651744426"
+            }
+          },
+          "parameters": {
+            "location": {
+              "type": "string",
+              "metadata": {
+                "description": "EU-Region."
+              }
+            },
+            "tags": {
+              "type": "object",
+              "metadata": {
+                "description": "Ressourcen-Tags."
+              }
+            },
+            "storageName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name des Storage Accounts (global eindeutig, 3-24, nur Kleinbuchstaben/Ziffern)."
+              }
+            },
+            "deployContainerName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name des Blob-Containers fuer das Deployment-Package."
+              }
+            }
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Storage/storageAccounts",
+              "apiVersion": "2023-05-01",
+              "name": "[parameters('storageName')]",
+              "location": "[parameters('location')]",
+              "tags": "[parameters('tags')]",
+              "sku": {
+                "name": "Standard_LRS"
+              },
+              "kind": "StorageV2",
+              "properties": {
+                "minimumTlsVersion": "TLS1_2",
+                "allowBlobPublicAccess": false,
+                "allowSharedKeyAccess": false,
+                "supportsHttpsTrafficOnly": true,
+                "publicNetworkAccess": "Enabled",
+                "networkAcls": {
+                  "defaultAction": "Allow",
+                  "bypass": "AzureServices"
+                }
+              }
+            },
+            {
+              "type": "Microsoft.Storage/storageAccounts/blobServices",
+              "apiVersion": "2023-05-01",
+              "name": "[format('{0}/{1}', parameters('storageName'), 'default')]",
+              "dependsOn": [
+                "[resourceId('Microsoft.Storage/storageAccounts', parameters('storageName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.Storage/storageAccounts/blobServices/containers",
+              "apiVersion": "2023-05-01",
+              "name": "[format('{0}/{1}/{2}', parameters('storageName'), 'default', parameters('deployContainerName'))]",
+              "properties": {
+                "publicAccess": "None"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Storage/storageAccounts/blobServices', parameters('storageName'), 'default')]"
+              ]
+            }
+          ],
+          "outputs": {
+            "storageName": {
+              "type": "string",
+              "value": "[parameters('storageName')]"
+            },
+            "storageId": {
+              "type": "string",
+              "value": "[resourceId('Microsoft.Storage/storageAccounts', parameters('storageName'))]"
+            },
+            "primaryBlobEndpoint": {
+              "type": "string",
+              "value": "[reference(resourceId('Microsoft.Storage/storageAccounts', parameters('storageName')), '2023-05-01').primaryEndpoints.blob]"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "staticsite",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "tags": {
+            "value": "[variables('tags')]"
+          },
+          "staticSiteName": {
+            "value": "[variables('staticSiteName')]"
+          },
+          "deployerObjectId": "[if(empty(parameters('frontendDeployerObjectId')), createObject('value', parameters('secretsAdminObjectId')), createObject('value', parameters('frontendDeployerObjectId')))]"
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.44.1.10279",
+              "templateHash": "15460326623527439109"
+            }
+          },
+          "parameters": {
+            "location": {
+              "type": "string",
+              "metadata": {
+                "description": "EU-Region."
+              }
+            },
+            "tags": {
+              "type": "object",
+              "metadata": {
+                "description": "Ressourcen-Tags."
+              }
+            },
+            "staticSiteName": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 24,
+              "metadata": {
+                "description": "Name des Static-Website-Storage-Kontos (global eindeutig, 3-24, nur Kleinbuchstaben/Ziffern)."
+              }
+            },
+            "deployerObjectId": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Optional: Object-ID des Deployers (User/Gruppe/Service-Principal), der per \"Storage Blob Data Contributor\" keyless ins $web hochlaedt. Leer = ueberspringen (dann Rolle manuell im Runbook setzen)."
+              }
+            }
+          },
+          "variables": {
+            "storageBlobDataContributorRoleId": "ba92f5b4-2d11-453d-a403-e96b0029c9fe"
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Storage/storageAccounts",
+              "apiVersion": "2023-05-01",
+              "name": "[parameters('staticSiteName')]",
+              "location": "[parameters('location')]",
+              "tags": "[parameters('tags')]",
+              "sku": {
+                "name": "Standard_LRS"
+              },
+              "kind": "StorageV2",
+              "properties": {
+                "minimumTlsVersion": "TLS1_2",
+                "supportsHttpsTrafficOnly": true,
+                "allowSharedKeyAccess": false,
+                "allowBlobPublicAccess": false,
+                "publicNetworkAccess": "Enabled",
+                "networkAcls": {
+                  "defaultAction": "Allow",
+                  "bypass": "AzureServices"
+                }
+              }
+            },
+            {
+              "condition": "[not(empty(parameters('deployerObjectId')))]",
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.Storage/storageAccounts', parameters('staticSiteName'))]",
+              "name": "[guid(resourceId('Microsoft.Storage/storageAccounts', parameters('staticSiteName')), parameters('deployerObjectId'), variables('storageBlobDataContributorRoleId'))]",
+              "properties": {
+                "principalId": "[parameters('deployerObjectId')]",
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('storageBlobDataContributorRoleId'))]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Storage/storageAccounts', parameters('staticSiteName'))]"
+              ]
+            }
+          ],
+          "outputs": {
+            "staticSiteName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name des Static-Website-Storage-Kontos."
+              },
+              "value": "[parameters('staticSiteName')]"
+            },
+            "staticSiteId": {
+              "type": "string",
+              "metadata": {
+                "description": "Resource-ID des Static-Website-Storage-Kontos."
+              },
+              "value": "[resourceId('Microsoft.Storage/storageAccounts', parameters('staticSiteName'))]"
+            },
+            "staticSiteWebEndpoint": {
+              "type": "string",
+              "metadata": {
+                "description": "Web-Endpoint des Static-Website-Kontos (Basis fuer ADDIN_HOST; Inhalte erst nach Aktivierung)."
+              },
+              "value": "[reference(resourceId('Microsoft.Storage/storageAccounts', parameters('staticSiteName')), '2023-05-01').primaryEndpoints.web]"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "functionapp",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "tags": {
+            "value": "[variables('tags')]"
+          },
+          "functionAppName": {
+            "value": "[variables('functionAppName')]"
+          },
+          "planName": {
+            "value": "[variables('planName')]"
+          },
+          "storageAccountName": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'storage'), '2025-04-01').outputs.storageName.value]"
+          },
+          "storageBlobEndpoint": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'storage'), '2025-04-01').outputs.primaryBlobEndpoint.value]"
+          },
+          "deployContainerName": {
+            "value": "[variables('deployContainerName')]"
+          },
+          "appInsightsConnectionString": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'monitoring'), '2025-04-01').outputs.appInsightsConnectionString.value]"
+          },
+          "keyVaultUri": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'keyvault'), '2025-04-01').outputs.keyVaultUri.value]"
+          },
+          "llmKeySecretName": {
+            "value": "[parameters('llmKeySecretName')]"
+          },
+          "backendAudience": {
+            "value": "[parameters('backendAudience')]"
+          },
+          "expectedIssuer": {
+            "value": "[parameters('expectedIssuer')]"
+          },
+          "tenantId": {
+            "value": "[parameters('tenantId')]"
+          },
+          "maxInstanceCount": {
+            "value": "[parameters('maxInstanceCount')]"
+          },
+          "instanceMemoryMB": {
+            "value": "[parameters('instanceMemoryMB')]"
+          },
+          "aiProvider": {
+            "value": "[parameters('aiProvider')]"
+          },
+          "azureAiBaseUrl": {
+            "value": "[parameters('azureAiBaseUrl')]"
+          },
+          "azureAiDeployment": {
+            "value": "[parameters('azureAiDeployment')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.44.1.10279",
+              "templateHash": "11293952227121283008"
+            }
+          },
+          "parameters": {
+            "location": {
+              "type": "string",
+              "metadata": {
+                "description": "EU-Region."
+              }
+            },
+            "tags": {
+              "type": "object",
+              "metadata": {
+                "description": "Ressourcen-Tags."
+              }
+            },
+            "functionAppName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name der Function App (global eindeutig)."
+              }
+            },
+            "planName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name des Flex-Consumption-Plans."
+              }
+            },
+            "storageAccountName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name des Storage Accounts (keyless)."
+              }
+            },
+            "storageBlobEndpoint": {
+              "type": "string",
+              "metadata": {
+                "description": "Primary-Blob-Endpoint des Storage Accounts (mit abschliessendem /)."
+              }
+            },
+            "deployContainerName": {
+              "type": "string",
+              "metadata": {
+                "description": "Container fuer das Deployment-Package."
+              }
+            },
+            "appInsightsConnectionString": {
+              "type": "string",
+              "metadata": {
+                "description": "App-Insights-Connection-String."
+              }
+            },
+            "keyVaultUri": {
+              "type": "string",
+              "metadata": {
+                "description": "Key-Vault-URI (Backend zieht Secrets per Managed Identity)."
+              }
+            },
+            "llmKeySecretName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name des Key-Vault-Secrets mit dem LLM-Key."
+              }
+            },
+            "backendAudience": {
+              "type": "string",
+              "metadata": {
+                "description": "Audience fuer Token-Validierung (mit WS-4 zu bestaetigen)."
+              }
+            },
+            "expectedIssuer": {
+              "type": "string",
+              "metadata": {
+                "description": "Erwarteter Token-Issuer (v2.0)."
+              }
+            },
+            "tenantId": {
+              "type": "string",
+              "metadata": {
+                "description": "Entra-Tenant-ID."
+              }
+            },
+            "maxInstanceCount": {
+              "type": "int",
+              "metadata": {
+                "description": "Maximale Instanzzahl (Flex Consumption)."
+              }
+            },
+            "instanceMemoryMB": {
+              "type": "int",
+              "metadata": {
+                "description": "Instanz-Speicher (MB)."
+              }
+            },
+            "aiProvider": {
+              "type": "string",
+              "defaultValue": "anthropic",
+              "allowedValues": [
+                "anthropic",
+                "azure_ai_inference"
+              ],
+              "metadata": {
+                "description": "LLM-Provider-Auswahl: \"anthropic\" (Default, US-Interim) oder \"azure_ai_inference\" (EU-residente Mistral-Engine ueber Azure AI Foundry, DataZone Germany West Central). Rein App-Setting-gesteuert -- KEIN Code-Branch-Hardcode. Umschalten siehe infra/Deploy-Runbook.md Abschnitt \"Provider auf EU umschalten\"."
+              }
+            },
+            "azureAiBaseUrl": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Foundry-Projekt-Endpoint (OpenAI-SDK-kompatibel, base_url) fuer den EU-Provider. Nur wirksam wenn aiProvider=azure_ai_inference; bei aiProvider=anthropic folgenlos gesetzt (vorbereitet, nicht aktiv)."
+              }
+            },
+            "azureAiDeployment": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Foundry-Deployment-/Model-Name fuer den EU-Provider (z. B. Mistral-Large-3). Nur wirksam wenn aiProvider=azure_ai_inference."
+              }
+            }
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Web/serverfarms",
+              "apiVersion": "2023-12-01",
+              "name": "[parameters('planName')]",
+              "location": "[parameters('location')]",
+              "tags": "[parameters('tags')]",
+              "sku": {
+                "name": "FC1",
+                "tier": "FlexConsumption"
+              },
+              "kind": "functionapp",
+              "properties": {
+                "reserved": true
+              }
+            },
+            {
+              "type": "Microsoft.Web/sites",
+              "apiVersion": "2023-12-01",
+              "name": "[parameters('functionAppName')]",
+              "location": "[parameters('location')]",
+              "tags": "[parameters('tags')]",
+              "kind": "functionapp,linux",
+              "identity": {
+                "type": "SystemAssigned"
+              },
+              "properties": {
+                "serverFarmId": "[resourceId('Microsoft.Web/serverfarms', parameters('planName'))]",
+                "httpsOnly": true,
+                "functionAppConfig": {
+                  "deployment": {
+                    "storage": {
+                      "type": "blobContainer",
+                      "value": "[format('{0}{1}', parameters('storageBlobEndpoint'), parameters('deployContainerName'))]",
+                      "authentication": {
+                        "type": "SystemAssignedIdentity"
+                      }
+                    }
+                  },
+                  "scaleAndConcurrency": {
+                    "maximumInstanceCount": "[parameters('maxInstanceCount')]",
+                    "instanceMemoryMB": "[parameters('instanceMemoryMB')]"
+                  },
+                  "runtime": {
+                    "name": "python",
+                    "version": "3.11"
+                  }
+                },
+                "siteConfig": {
+                  "minTlsVersion": "1.2",
+                  "ftpsState": "Disabled",
+                  "http20Enabled": true,
+                  "appSettings": [
+                    {
+                      "name": "AzureWebJobsStorage__accountName",
+                      "value": "[parameters('storageAccountName')]"
+                    },
+                    {
+                      "name": "APPLICATIONINSIGHTS_CONNECTION_STRING",
+                      "value": "[parameters('appInsightsConnectionString')]"
+                    },
+                    {
+                      "name": "KEY_VAULT_URI",
+                      "value": "[parameters('keyVaultUri')]"
+                    },
+                    {
+                      "name": "LLM_KEY_SECRET_NAME",
+                      "value": "[parameters('llmKeySecretName')]"
+                    },
+                    {
+                      "name": "BACKEND_AUDIENCE",
+                      "value": "[parameters('backendAudience')]"
+                    },
+                    {
+                      "name": "EXPECTED_ISSUER",
+                      "value": "[parameters('expectedIssuer')]"
+                    },
+                    {
+                      "name": "AZURE_TENANT_ID",
+                      "value": "[parameters('tenantId')]"
+                    },
+                    {
+                      "name": "REGION",
+                      "value": "[parameters('location')]"
+                    },
+                    {
+                      "name": "AI_PROVIDER",
+                      "value": "[parameters('aiProvider')]"
+                    },
+                    {
+                      "name": "AZURE_AI_BASE_URL",
+                      "value": "[parameters('azureAiBaseUrl')]"
+                    },
+                    {
+                      "name": "AZURE_AI_DEPLOYMENT",
+                      "value": "[parameters('azureAiDeployment')]"
+                    }
+                  ]
+                }
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Web/serverfarms', parameters('planName'))]"
+              ]
+            }
+          ],
+          "outputs": {
+            "functionAppName": {
+              "type": "string",
+              "value": "[parameters('functionAppName')]"
+            },
+            "defaultHostName": {
+              "type": "string",
+              "value": "[reference(resourceId('Microsoft.Web/sites', parameters('functionAppName')), '2023-12-01').defaultHostName]"
+            },
+            "principalId": {
+              "type": "string",
+              "value": "[reference(resourceId('Microsoft.Web/sites', parameters('functionAppName')), '2023-12-01', 'full').identity.principalId]"
+            }
+          }
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', 'keyvault')]",
+        "[resourceId('Microsoft.Resources/deployments', 'monitoring')]",
+        "[resourceId('Microsoft.Resources/deployments', 'storage')]"
+      ]
+    },
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "roleassignments",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "keyVaultName": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'keyvault'), '2025-04-01').outputs.keyVaultName.value]"
+          },
+          "storageAccountName": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'storage'), '2025-04-01').outputs.storageName.value]"
+          },
+          "functionPrincipalId": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'functionapp'), '2025-04-01').outputs.principalId.value]"
+          },
+          "secretsAdminObjectId": {
+            "value": "[parameters('secretsAdminObjectId')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.44.1.10279",
+              "templateHash": "17525686668993881725"
+            }
+          },
+          "parameters": {
+            "keyVaultName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name des Key Vault."
+              }
+            },
+            "storageAccountName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name des Storage Accounts."
+              }
+            },
+            "functionPrincipalId": {
+              "type": "string",
+              "metadata": {
+                "description": "Principal-ID der Function-Managed-Identity."
+              }
+            },
+            "secretsAdminObjectId": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Optional: Object-ID eines Admins/einer Gruppe fuer \"Key Vault Secrets Officer\". Leer = ueberspringen."
+              }
+            }
+          },
+          "variables": {
+            "keyVaultSecretsUserRoleId": "4633458b-17de-408a-b874-0445c86b69e6",
+            "keyVaultSecretsOfficerRoleId": "b86a8fe4-44ce-4948-aee5-eccb2c155cd7",
+            "storageBlobDataOwnerRoleId": "b7e6dc6d-f1e8-4753-8033-0f276bb0955b"
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.KeyVault/vaults', parameters('keyVaultName'))]",
+              "name": "[guid(resourceId('Microsoft.KeyVault/vaults', parameters('keyVaultName')), parameters('functionPrincipalId'), variables('keyVaultSecretsUserRoleId'))]",
+              "properties": {
+                "principalId": "[parameters('functionPrincipalId')]",
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('keyVaultSecretsUserRoleId'))]",
+                "principalType": "ServicePrincipal"
+              }
+            },
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.Storage/storageAccounts', parameters('storageAccountName'))]",
+              "name": "[guid(resourceId('Microsoft.Storage/storageAccounts', parameters('storageAccountName')), parameters('functionPrincipalId'), variables('storageBlobDataOwnerRoleId'))]",
+              "properties": {
+                "principalId": "[parameters('functionPrincipalId')]",
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('storageBlobDataOwnerRoleId'))]",
+                "principalType": "ServicePrincipal"
+              }
+            },
+            {
+              "condition": "[not(empty(parameters('secretsAdminObjectId')))]",
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.KeyVault/vaults', parameters('keyVaultName'))]",
+              "name": "[guid(resourceId('Microsoft.KeyVault/vaults', parameters('keyVaultName')), parameters('secretsAdminObjectId'), variables('keyVaultSecretsOfficerRoleId'))]",
+              "properties": {
+                "principalId": "[parameters('secretsAdminObjectId')]",
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('keyVaultSecretsOfficerRoleId'))]"
+              }
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', 'functionapp')]",
+        "[resourceId('Microsoft.Resources/deployments', 'keyvault')]",
+        "[resourceId('Microsoft.Resources/deployments', 'storage')]"
+      ]
+    }
+  ],
+  "outputs": {
+    "functionAppName": {
+      "type": "string",
+      "metadata": {
+        "description": "Name der Function App (fuer Deploy/Smoke-Test)."
+      },
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'functionapp'), '2025-04-01').outputs.functionAppName.value]"
+    },
+    "functionAppHostName": {
+      "type": "string",
+      "metadata": {
+        "description": "Default-Hostname der Function App (https). Health: https://<host>/api/health."
+      },
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'functionapp'), '2025-04-01').outputs.defaultHostName.value]"
+    },
+    "keyVaultUri": {
+      "type": "string",
+      "metadata": {
+        "description": "Key-Vault-URI — Backend zieht Secrets per DefaultAzureCredential."
+      },
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'keyvault'), '2025-04-01').outputs.keyVaultUri.value]"
+    },
+    "keyVaultName": {
+      "type": "string",
+      "metadata": {
+        "description": "Key-Vault-Name (zum Setzen/Rotieren von Secrets)."
+      },
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'keyvault'), '2025-04-01').outputs.keyVaultName.value]"
+    },
+    "functionPrincipalId": {
+      "type": "string",
+      "metadata": {
+        "description": "Principal-ID der System-Managed-Identity der Function App."
+      },
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'functionapp'), '2025-04-01').outputs.principalId.value]"
+    },
+    "appInsightsName": {
+      "type": "string",
+      "metadata": {
+        "description": "App-Insights-Name."
+      },
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'monitoring'), '2025-04-01').outputs.appInsightsName.value]"
+    },
+    "staticSiteName": {
+      "type": "string",
+      "metadata": {
+        "description": "WS-A: Name des Static-Website-Kontos fuers Add-in-Frontend (fuer Aktivierung/Upload im Runbook)."
+      },
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'staticsite'), '2025-04-01').outputs.staticSiteName.value]"
+    },
+    "staticSiteWebEndpoint": {
+      "type": "string",
+      "metadata": {
+        "description": "WS-A: Web-Endpoint des Static-Website-Kontos. Basis fuer ADDIN_HOST (Host ohne Schema). Inhalte erst nach Static-Website-Aktivierung (Data-Plane, Runbook)."
+      },
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'staticsite'), '2025-04-01').outputs.staticSiteWebEndpoint.value]"
+    }
+  }
+}

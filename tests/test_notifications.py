@@ -1,0 +1,268 @@
+"""pytest: server-seitige Auto-Kategorisierung (Graph Change Notifications).
+
+Deckt die reinen Fachfunktionen (Webhook-Handshake, clientState-Gate, Parsing,
+Verarbeitungs-Pipeline) und die Subscription-Builder ab -- ohne Netz/Token/Graph.
+Die ECHTE Route wird zusaetzlich ueber den Starlette-TestClient gefahren.
+
+Alle Daten sind synthetisch (keine echten personenbezogenen Daten).
+"""
+import importlib.util
+import os
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from backend.notifications import (  # noqa: E402
+    NotificationItem, accept_notifications, build_validation_response,
+    parse_notifications, process_notification, verify_client_state)
+from engine.mailcategory import KI_KATEGORIE_PREFIX, master_categories  # noqa: E402
+
+# graph/ ist ein Namespace-Package (kein __init__.py) -> robust per Datei laden.
+_subs_path = ROOT / "graph" / "subscriptions.py"
+_spec = importlib.util.spec_from_file_location("graph_subscriptions", _subs_path)
+subscriptions = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(subscriptions)
+
+
+SECRET = "clientstate-secret-xyz"
+ZU_BEANTWORTEN = KI_KATEGORIE_PREFIX + "Zu beantworten"
+
+
+# --------------------------------------------------------------------------- #
+# Fakes
+# --------------------------------------------------------------------------- #
+class FakeGraph:
+    def __init__(self, message, master=None):
+        self._message = message
+        self.master = list(master or [])
+        self.created = []
+        self.patched = None
+
+    def get_message(self, user_id, message_id):
+        return dict(self._message)
+
+    def get_master_categories(self, user_id):
+        return list(self.master)
+
+    def create_master_categories(self, user_id, defs):
+        self.created.extend(defs)
+        self.master.extend(d["displayName"] for d in defs)
+
+    def set_message_categories(self, user_id, message_id, categories):
+        self.patched = list(categories)
+
+
+def fake_categorize(cfg, von, betreff, body, sprache="de"):
+    return {"kategorie": "erstanfrage", "antwort_noetig": True, "labels": ["angebot"]}
+
+
+def _payload(client_state=SECRET, change_type="created", uid="U1", mid="M1"):
+    return {"value": [{
+        "changeType": change_type, "clientState": client_state,
+        "resource": f"Users/{uid}/Messages/{mid}",
+        "resourceData": {"@odata.type": "#Microsoft.Graph.Message", "id": mid},
+    }]}
+
+
+# --------------------------------------------------------------------------- #
+# clientState / Handshake
+# --------------------------------------------------------------------------- #
+def test_verify_client_state_fail_closed():
+    assert verify_client_state(SECRET, SECRET) is True
+    assert verify_client_state(SECRET, "other") is False
+    assert verify_client_state(None, SECRET) is False
+    assert verify_client_state(SECRET, "") is False      # kein Secret konfiguriert
+    assert verify_client_state(SECRET, None) is False
+
+
+def test_build_validation_response_echo_and_none():
+    assert build_validation_response({"validationToken": "tok-1"}) == "tok-1"
+    assert build_validation_response({"validationtoken": "tok-2"}) == "tok-2"  # case-insensitiv
+    assert build_validation_response({}) is None
+    assert build_validation_response({"foo": "bar"}) is None
+
+
+# --------------------------------------------------------------------------- #
+# Parsing / Filter
+# --------------------------------------------------------------------------- #
+def test_parse_extracts_metadata_only():
+    items = parse_notifications(_payload(uid="U7", mid="M7"))
+    assert len(items) == 1
+    it = items[0]
+    assert it.user_id == "U7" and it.message_id == "M7"
+    assert it.change_type == "created"
+
+
+def test_parse_resource_variant_mailfolders():
+    p = {"value": [{"changeType": "created", "clientState": SECRET,
+                    "resource": "users/UID/mailFolders('inbox')/messages/MID"}]}
+    items = parse_notifications(p)
+    assert len(items) == 1
+    assert items[0].user_id == "UID" and items[0].message_id == "MID"
+
+
+def test_accept_filters_bad_clientstate_and_noncreated():
+    assert accept_notifications(_payload(client_state="WRONG"), SECRET) == []
+    assert accept_notifications(_payload(change_type="updated"), SECRET) == []
+    assert len(accept_notifications(_payload(), SECRET)) == 1
+
+
+# --------------------------------------------------------------------------- #
+# Pipeline
+# --------------------------------------------------------------------------- #
+def _item(mid="M1", uid="U1"):
+    return NotificationItem(change_type="created", resource="Users/U/Messages/M",
+                            client_state=SECRET, user_id=uid, message_id=mid)
+
+
+def test_pipeline_sets_ki_category_and_creates_masters():
+    fake = FakeGraph({"von": "k@example.com", "betreff": "Angebot?",
+                      "body": "Bitte Angebot.", "categories": []})
+    res = process_notification(_item(), fake, fake_categorize, cfg={})
+    assert res.handled and res.patched
+    assert res.category_key == "ZU_BEANTWORTEN"
+    assert fake.patched == [ZU_BEANTWORTEN]
+    assert len(fake.created) == 9
+    assert all("preset" in d["color"] for d in fake.created)
+
+
+def test_pipeline_preserves_manual_category():
+    fake = FakeGraph({"von": "k@example.com", "betreff": "s", "body": "b",
+                      "categories": ["Privat"]})
+    res = process_notification(_item(), fake, fake_categorize, cfg={})
+    assert fake.patched == ["Privat", ZU_BEANTWORTEN]
+    assert res.patched is True
+
+
+def test_pipeline_idempotent_when_already_ki_tagged():
+    fake = FakeGraph({"von": "k@example.com", "betreff": "s", "body": "b",
+                      "categories": [KI_KATEGORIE_PREFIX + "Zur Kenntnis"]})
+    res = process_notification(_item(), fake, fake_categorize, cfg={})
+    assert fake.patched is None                     # kein erneutes PATCH
+    assert res.skipped_reason == "already_ki_tagged"
+
+
+def test_pipeline_does_not_recreate_existing_masters():
+    names = [d.display_name for d in master_categories()]
+    fake = FakeGraph({"von": "k@example.com", "betreff": "s", "body": "b",
+                      "categories": []}, master=names)
+    process_notification(_item(), fake, fake_categorize, cfg={})
+    assert fake.created == []                        # nichts neu angelegt
+    assert fake.patched == [ZU_BEANTWORTEN]
+
+
+def test_pipeline_result_carries_no_mail_content():
+    import json
+    fake = FakeGraph({"von": "geheim@example.com", "betreff": "Geheim",
+                      "body": "Sensibel", "categories": []})
+    res = process_notification(_item(), fake, fake_categorize, cfg={})
+    blob = json.dumps(res.__dict__)
+    assert "geheim@example.com" not in blob
+    assert "Geheim" not in blob and "Sensibel" not in blob
+
+
+# --------------------------------------------------------------------------- #
+# Route (Starlette TestClient) -- Handshake + 202 + clientState-Gate
+# --------------------------------------------------------------------------- #
+@pytest.fixture
+def app_client():
+    os.environ["AUTH_DISABLED"] = "true"
+    os.environ["NOTIFICATION_CLIENT_STATE"] = SECRET
+    from fastapi.testclient import TestClient
+    from backend.app import create_app
+    app = create_app()
+    return app, TestClient(app)
+
+
+def test_route_handshake_echo(app_client):
+    _, client = app_client
+    r = client.post("/notifications", params={"validationToken": "echo-me"})
+    assert r.status_code == 200
+    assert r.text == "echo-me"
+    assert r.headers["content-type"].startswith("text/plain")
+
+
+def test_route_202_and_processing(app_client):
+    app, client = app_client
+    fake = FakeGraph({"von": "k@example.com", "betreff": "Angebot?",
+                      "body": "Bitte Angebot.", "categories": []})
+    app.state.categorize_fn = fake_categorize
+    app.state.graph_client_factory = lambda: fake
+    r = client.post("/notifications", json=_payload())
+    assert r.status_code == 202
+    assert fake.patched == [ZU_BEANTWORTEN]          # BackgroundTask lief
+
+
+def test_route_bad_clientstate_no_processing(app_client):
+    app, client = app_client
+    fake = FakeGraph({"von": "k@example.com", "betreff": "s", "body": "b",
+                      "categories": []})
+    app.state.categorize_fn = fake_categorize
+    app.state.graph_client_factory = lambda: fake
+    r = client.post("/notifications", json=_payload(client_state="WRONG"))
+    assert r.status_code == 202
+    assert fake.patched is None
+
+
+def test_route_notifications_is_auth_exempt():
+    # Ohne AUTH_DISABLED, aber MIT konfigurierter Audience: /notifications darf
+    # NICHT mit 401 abgewiesen werden (Graph sendet kein Backend-Token).
+    os.environ.pop("AUTH_DISABLED", None)
+    os.environ["NOTIFICATION_CLIENT_STATE"] = SECRET
+    os.environ["BACKEND_APP_ID"] = "00000000-aaaa-bbbb-cccc-111122223333"
+    try:
+        from fastapi.testclient import TestClient
+        from backend.app import create_app
+        client = TestClient(create_app())
+        r = client.post("/notifications", params={"validationToken": "x"})
+        assert r.status_code == 200 and r.text == "x"
+        r2 = client.post("/notifications", json=_payload(client_state="WRONG"))
+        assert r2.status_code == 202       # nicht 401 -> Route ist exempt
+    finally:
+        os.environ.pop("BACKEND_APP_ID", None)
+
+
+# --------------------------------------------------------------------------- #
+# Subscription-Builder
+# --------------------------------------------------------------------------- #
+def test_inbox_resource():
+    assert subscriptions.inbox_resource("abc") == "users/abc/mailFolders('inbox')/messages"
+
+
+def test_compute_expiration_format_and_clamp():
+    from datetime import datetime, timezone
+    now = datetime(2026, 7, 3, 12, 0, 0, tzinfo=timezone.utc)
+    exp = subscriptions.compute_expiration(now, minutes=99999)   # ueber Maximum
+    assert exp.endswith("Z")
+    # geklemmt auf MAX (4230 min) -> < 3 Tage nach now
+    from datetime import timedelta
+    parsed = datetime.fromisoformat(exp.replace("Z", "+00:00"))
+    assert parsed - now <= timedelta(minutes=subscriptions.MAX_MESSAGE_EXPIRATION_MINUTES)
+
+
+def test_build_subscription_payload():
+    body = subscriptions.build_subscription(
+        notification_url="https://host/api/notifications",
+        user_id="U1", client_state=SECRET,
+        lifecycle_notification_url="https://host/api/notifications")
+    assert body["changeType"] == "created"
+    assert body["resource"] == "users/U1/mailFolders('inbox')/messages"
+    assert body["clientState"] == SECRET
+    assert body["notificationUrl"].endswith("/notifications")
+    assert body["lifecycleNotificationUrl"].endswith("/notifications")
+    assert body["expirationDateTime"].endswith("Z")
+
+
+def test_needs_renewal():
+    from datetime import datetime, timedelta, timezone
+    now = datetime(2026, 7, 3, 12, 0, 0, tzinfo=timezone.utc)
+    soon = (now + timedelta(minutes=60)).strftime("%Y-%m-%dT%H:%M:%S.0000000Z")
+    far = (now + timedelta(minutes=3000)).strftime("%Y-%m-%dT%H:%M:%S.0000000Z")
+    assert subscriptions.needs_renewal(soon, now) is True
+    assert subscriptions.needs_renewal(far, now) is False
+    assert subscriptions.needs_renewal("unparsable", now) is True   # fail-safe

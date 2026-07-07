@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Auth</title>
+</head>
+<body>
+  <!--
+    MSAL popup redirect endpoint.
+    CDN version must match the @azure/msal-browser npm version in package.json.
+    Update the CDN URL when upgrading the npm package.
+  -->
+  <script src="https://alcdn.msauth.net/browser/3.27.0/js/msal-browser.min.js"></script>
+  <script>
+    (async () => {
+      const pca = new msal.PublicClientApplication({
+        auth: {
+          clientId: '79230494-f888-4252-8576-baf6e7445ce6',
+          authority: 'https://login.microsoftonline.com/d04b30c6-8122-4f1b-b1a7-588420b2be02',
+        },
+        cache: {
+          cacheLocation: 'localStorage',
+        },
+      });
+      await pca.initialize();
+      await pca.handleRedirectPromise();
+    })();
+  </script>
+</body>
+</html>

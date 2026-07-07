@@ -1,0 +1,142 @@
+[
+  {
+    "id": "mail_01",
+    "provider": "anthropic",
+    "latency_s": 0.52,
+    "draft": null,
+    "error": "HTTP Error 401: Unauthorized"
+  },
+  {
+    "id": "mail_02",
+    "provider": "anthropic",
+    "latency_s": 0.27,
+    "draft": null,
+    "error": "HTTP Error 401: Unauthorized"
+  },
+  {
+    "id": "mail_03",
+    "provider": "anthropic",
+    "latency_s": 0.26,
+    "draft": null,
+    "error": "HTTP Error 401: Unauthorized"
+  },
+  {
+    "id": "mail_04",
+    "provider": "anthropic",
+    "latency_s": 0.26,
+    "draft": null,
+    "error": "HTTP Error 401: Unauthorized"
+  },
+  {
+    "id": "mail_05",
+    "provider": "anthropic",
+    "latency_s": 0.43,
+    "draft": null,
+    "error": "HTTP Error 401: Unauthorized"
+  },
+  {
+    "id": "mail_06",
+    "provider": "anthropic",
+    "latency_s": 0.28,
+    "draft": null,
+    "error": "HTTP Error 401: Unauthorized"
+  },
+  {
+    "id": "mail_07",
+    "provider": "anthropic",
+    "latency_s": 0.61,
+    "draft": null,
+    "error": "HTTP Error 401: Unauthorized"
+  },
+  {
+    "id": "mail_08",
+    "provider": "anthropic",
+    "latency_s": 0.42,
+    "draft": null,
+    "error": "HTTP Error 401: Unauthorized"
+  },
+  {
+    "id": "mail_09",
+    "provider": "anthropic",
+    "latency_s": 0.29,
+    "draft": null,
+    "error": "HTTP Error 401: Unauthorized"
+  },
+  {
+    "id": "mail_10",
+    "provider": "anthropic",
+    "latency_s": 0.35,
+    "draft": null,
+    "error": "HTTP Error 401: Unauthorized"
+  },
+  {
+    "id": "mail_01",
+    "provider": "azure_ai_inference",
+    "latency_s": 0.0,
+    "draft": null,
+    "error": "Das 'openai'-SDK ist fuer den Provider 'azure_ai_inference' erforderlich (pip install openai)."
+  },
+  {
+    "id": "mail_02",
+    "provider": "azure_ai_inference",
+    "latency_s": 0.0,
+    "draft": null,
+    "error": "Das 'openai'-SDK ist fuer den Provider 'azure_ai_inference' erforderlich (pip install openai)."
+  },
+  {
+    "id": "mail_03",
+    "provider": "azure_ai_inference",
+    "latency_s": 0.0,
+    "draft": null,
+    "error": "Das 'openai'-SDK ist fuer den Provider 'azure_ai_inference' erforderlich (pip install openai)."
+  },
+  {
+    "id": "mail_04",
+    "provider": "azure_ai_inference",
+    "latency_s": 0.0,
+    "draft": null,
+    "error": "Das 'openai'-SDK ist fuer den Provider 'azure_ai_inference' erforderlich (pip install openai)."
+  },
+  {
+    "id": "mail_05",
+    "provider": "azure_ai_inference",
+    "latency_s": 0.0,
+    "draft": null,
+    "error": "Das 'openai'-SDK ist fuer den Provider 'azure_ai_inference' erforderlich (pip install openai)."
+  },
+  {
+    "id": "mail_06",
+    "provider": "azure_ai_inference",
+    "latency_s": 0.0,
+    "draft": null,
+    "error": "Das 'openai'-SDK ist fuer den Provider 'azure_ai_inference' erforderlich (pip install openai)."
+  },
+  {
+    "id": "mail_07",
+    "provider": "azure_ai_inference",
+    "latency_s": 0.0,
+    "draft": null,
+    "error": "Das 'openai'-SDK ist fuer den Provider 'azure_ai_inference' erforderlich (pip install openai)."
+  },
+  {
+    "id": "mail_08",
+    "provider": "azure_ai_inference",
+    "latency_s": 0.0,
+    "draft": null,
+    "error": "Das 'openai'-SDK ist fuer den Provider 'azure_ai_inference' erforderlich (pip install openai)."
+  },
+  {
+    "id": "mail_09",
+    "provider": "azure_ai_inference",
+    "latency_s": 0.0,
+    "draft": null,
+    "error": "Das 'openai'-SDK ist fuer den Provider 'azure_ai_inference' erforderlich (pip install openai)."
+  },
+  {
+    "id": "mail_10",
+    "provider": "azure_ai_inference",
+    "latency_s": 0.0,
+    "draft": null,
+    "error": "Das 'openai'-SDK ist fuer den Provider 'azure_ai_inference' erforderlich (pip install openai)."
+  }
+]

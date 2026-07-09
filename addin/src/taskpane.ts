@@ -8,7 +8,6 @@ import {
   callStyleProfile,
   warmupBackend,
   type DraftResponse,
-  type DraftVariant,
   type MailIn,
   type TasksResponse,
   type Ton,
@@ -21,13 +20,11 @@ import {
   createRoamingSignatureStore,
   normalizeSignature,
   appendSignature,
-  stripSignature,
   extractSignatureFromSent,
 } from './signature';
 import {
   buildKiBadge,
   buildCategoryBadge,
-  renderVariantsList,
   renderAuditEntry,
   escapeHtml,
 } from './render';
@@ -191,41 +188,12 @@ function readOptions(mode: Mode) {
 }
 
 // --------------------------------------------------------------------------- //
-// Editor / Freigabe-Gate-Verdrahtung
+// Freigabe-Protokoll (Direkt-Antwortfenster-Flow)
 // --------------------------------------------------------------------------- //
-function getEditor(): HTMLTextAreaElement {
-  return $('draftEditor') as HTMLTextAreaElement;
-}
-
-/** Setzt Editor-Text und meldet ihn dem Gate als "noch nicht freigegeben". */
-function setEditorText(text: string): void {
-  const editor = getEditor();
-  editor.value = text;
-  onEditorChanged();
-}
-
-/**
- * Laedt einen GENERIERTEN Entwurf in den Editor und haengt IMMER die hinterlegte
- * Signatur an (verbatim). So uebernimmt der Entwurf stets die bisherige Signatur;
- * der Nutzer prueft das Gesamtergebnis (inkl. Signatur) vor der Freigabe.
- */
-function setDraftText(text: string): void {
-  setEditorText(appendSignature(text, signature));
-}
-
-/** Jede Aenderung widerruft die Freigabe (Default ueberspringt Freigabe nie). */
-function onEditorChanged(): void {
-  gate.setPending(getEditor().value);
-  reflectApprovalState();
-}
-
-function reflectApprovalState(): void {
-  const approved = gate.isApproved();
-  // Ein-Klick-Freigabe: kein separater Insert-Button mehr. Die technische Durchsetzung
-  // (No-Auto-Send-Invariante) liegt unveraendert in gate.insert() (fourEyes.ts).
-  $('approvalHint').textContent = approved
-    ? 'Freigegeben und in die Antwort eingefuegt.'
-    : 'Bitte Entwurf pruefen — ein Klick gibt frei UND fuegt in die Antwort ein.';
+/** Sichtbare KI-Kennzeichnung (EU AI Act): bleibt im Pane erhalten, auch ohne Vorschau-Badge. */
+function setDraftHint(msg: string): void {
+  const el = document.getElementById('draftHint');
+  if (el) el.textContent = msg;
 }
 
 function renderAuditLog(): void {
@@ -239,9 +207,22 @@ function renderAuditLog(): void {
 // --------------------------------------------------------------------------- //
 // Aktionen
 // --------------------------------------------------------------------------- //
+/**
+ * Klick „KI-Antwort erzeugen": erzeugt den Entwurf und oeffnet ihn DIREKT im
+ * Outlook-Antwortfenster (keine Vorschau im Add-in). Geprueft + gesendet wird im
+ * Outlook-Fenster durch den Nutzer.
+ *
+ * VIER-AUGEN / No-Auto-Send (Compliance-Verdikt 2026-07-08, Auflagen 1/2/5/8):
+ * - Das Oeffnen laeuft AUSSCHLIESSLICH ueber das ReleaseGate: setPending → approve
+ *   (protokolliert wer/wann, hash-only) → insert (einziger Office-Schreibpfad).
+ *   `gate.insert` ist die einzige Stelle, die `displayReplyForm`/`setAsync` ausloest.
+ * - `displayReplyForm` OEFFNET nur ein Antwortfenster und SENDET nie — der finale
+ *   „Senden"-Klick bleibt in Outlook beim Nutzer (No-Auto-Send gewahrt).
+ * - KI-Kennzeichnung bleibt sichtbar (Hinweiszeile), Leer-Entwurf wird blockiert.
+ */
 async function onCreateDraft(): Promise<void> {
   setError('');
-  setStatus('Lese Mail und erstelle KI-Entwurf …');
+  setStatus('KI-Entwurf wird erzeugt und im Outlook-Antwortfenster geoeffnet …');
   const mail = await readCurrentMail();
   const draft = await callDraft({
     mail,
@@ -250,81 +231,87 @@ async function onCreateDraft(): Promise<void> {
     signatur_vorhanden: signature ? true : undefined,
   });
   lastDraft = draft;
-  renderDraftResult(draft);
-  setStatus('Entwurf erstellt. Variante waehlen, pruefen, freigeben.');
-}
 
-function renderDraftResult(draft: DraftResponse): void {
-  // KI-Kennzeichnung (EU AI Act) -- Pflicht: /draft-Ausgabe IST KI-generiert, daher
-  // Badge erzwingen (alwaysShow), unabhaengig vom evtl. fehlenden/falschen Flag (Defense-in-Depth).
-  $('kiBadge').innerHTML = buildKiBadge(draft.ki_generiert, true);
-  $('catBadge').innerHTML = buildCategoryBadge(draft.kategorie, draft.dringlichkeit);
-
-  const varianten: DraftVariant[] = draft.varianten.length
-    ? draft.varianten
-    : [{ betreff: draft.betreff, antwort: draft.antwort }];
-  $('variants').innerHTML = renderVariantsList(varianten);
-
-  // Varianten-Auswahl verdrahten.
-  $('variants')
-    .querySelectorAll<HTMLButtonElement>('.variant-btn')
-    .forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const idx = parseInt(btn.dataset.variantIndex ?? '0', 10);
-        const v = varianten[idx];
-        if (v) setDraftText(v.antwort);
-        $('draftArea').style.display = 'block';
-      });
-    });
-
-  // Default: erste Variante in den Editor laden (aber NICHT freigegeben).
-  // setDraftText haengt die bestehende Signatur an (immer uebernehmen).
-  setDraftText(varianten[0]?.antwort ?? '');
-  $('draftArea').style.display = 'block';
-}
-
-async function onImprove(): Promise<void> {
-  setError('');
-  const current = getEditor().value.trim();
-  if (!current) {
-    setError('Kein Text zum Verbessern. Bitte zuerst einen Entwurf eingeben oder erstellen.');
+  // Entwurf + bestehende Signatur (immer uebernehmen).
+  const body = draft.varianten[0]?.antwort ?? draft.antwort;
+  const finalText = appendSignature(body, signature);
+  if (!finalText.trim()) {
+    setError('Leerer KI-Entwurf — es wird nichts geoeffnet.');
     return;
   }
-  setStatus('Verbessere den aktuellen Text …');
+
+  // Ueber das Gate oeffnen (No-Auto-Send technisch erzwungen + protokolliert).
+  const profile = Office.context.mailbox.userProfile;
+  const approver = profile?.displayName || profile?.emailAddress || 'unbekannter Nutzer';
+  gate.setPending(finalText);
+  gate.approve(approver, finalText, detectedSurface);
+  const record = await gate.insert(insertIntoOutlook, finalText);
+
+  renderAuditLog();
+  setDraftHint(
+    'KI-generiert — der Entwurf wurde ins Outlook-Antwortfenster eingefuegt. ' +
+      'Bitte dort pruefen und selbst senden (kein automatischer Versand).'
+  );
+  setStatus(
+    `KI-Entwurf im Outlook-Antwortfenster geoeffnet (protokolliert: ${record.approver}). ` +
+      'Bitte pruefen und selbst senden.'
+  );
+}
+
+/** Rendert die (kurze, stichpunktartige) Zusammenfassung: Stichpunkte im Vordergrund. */
+function renderSummary(summary: {
+  ki_generiert: boolean;
+  zusammenfassung: string;
+  kernpunkte: string[];
+}): void {
+  const kernpunkte = (summary.kernpunkte || [])
+    .map((k) => `<li>${escapeHtml(k)}</li>`)
+    .join('');
+  const lead = (summary.zusammenfassung || '').trim();
+  // Zusammenfassung IST KI-generiert -> Badge erzwingen (Defense-in-Depth, EU AI Act).
+  // Stichpunkte stehen im Vordergrund; der Fliesstext ist nur ein knapper Einstieg.
+  $('summaryPanel').innerHTML =
+    `${buildKiBadge(summary.ki_generiert, true)}` +
+    (kernpunkte ? `<ul class="summary-points">${kernpunkte}</ul>` : '') +
+    (lead ? `<p class="summary-lead">${escapeHtml(lead)}</p>` : '');
+  $('summaryPanel').style.display = 'block';
+  // Lade-Hinweis/Spinner ausblenden, sobald Inhalt da ist.
+  const hint = document.getElementById('summaryHint');
+  if (hint) hint.hidden = true;
+}
+
+async function fetchSummary() {
   const mail = await readCurrentMail();
-  // Signatur VOR dem Verbessern abtrennen: die KI ueberarbeitet nur den Rumpf,
-  // die verbatim-Signatur wird danach wieder angehaengt (nie umformuliert).
-  const rumpf = stripSignature(current, signature);
-  const draft = await callDraft({
-    mail,
-    options: readOptions('improve'),
-    nutzer_text: rumpf,
-    stil_profil: styleProfile || undefined,
-    signatur_vorhanden: signature ? true : undefined,
+  return callSummary({
+    thread: [{ von: mail.von, betreff: mail.betreff, datum: '', body: mail.body }],
+    sprache: ($('optSprache') as HTMLSelectElement).value,
   });
-  const improved = draft.varianten[0]?.antwort ?? draft.antwort;
-  // Verbesserter Text IST KI-generiert -> Badge erzwingen (Defense-in-Depth, EU AI Act).
-  $('kiBadge').innerHTML = buildKiBadge(draft.ki_generiert, true);
-  setDraftText(improved);
-  setStatus('Verbesserter Entwurf geladen. Bitte pruefen und freigeben.');
 }
 
 async function onSummary(): Promise<void> {
   setError('');
   setStatus('Erstelle Zusammenfassung …');
-  const mail = await readCurrentMail();
-  const summary = await callSummary({
-    thread: [{ von: mail.von, betreff: mail.betreff, datum: '', body: mail.body }],
-    sprache: ($('optSprache') as HTMLSelectElement).value,
-  });
-  const kernpunkte = summary.kernpunkte.map((k) => `<li>${escapeHtml(k)}</li>`).join('');
-  // Zusammenfassung IST KI-generiert -> Badge erzwingen (Defense-in-Depth, EU AI Act).
-  $('summaryPanel').innerHTML =
-    `${buildKiBadge(summary.ki_generiert, true)}` +
-    `<p>${escapeHtml(summary.zusammenfassung)}</p>` +
-    (kernpunkte ? `<ul>${kernpunkte}</ul>` : '');
-  $('summaryPanel').style.display = 'block';
+  renderSummary(await fetchSummary());
   setStatus('Zusammenfassung erstellt.');
+}
+
+// Auto-Zusammenfassung: EINMAL beim Laden, direkt (kein simulierter Klick, kein
+// Polling -> sauberer + schneller). Fehlertolerant: bei Problemen bleibt ein
+// neutraler Hinweis stehen, die UI bleibt bedienbar.
+let autoSummaryDone = false;
+async function autoSummarizeOnce(): Promise<void> {
+  if (autoSummaryDone) return;
+  autoSummaryDone = true;
+  try {
+    renderSummary(await fetchSummary());
+  } catch {
+    const hint = document.getElementById('summaryHint');
+    if (hint) {
+      const spin = hint.querySelector('.spin');
+      if (spin) spin.remove();
+      hint.textContent = 'Zusammenfassung nicht verfuegbar. Über „Zusammenfassung neu" erneut versuchen.';
+    }
+  }
 }
 
 /**
@@ -378,36 +365,6 @@ async function onCategorize(): Promise<void> {
       : 'Kategorie bestimmt (Kategorie-Setzen vom Client nicht unterstuetzt).');
   } catch (e) {
     setError(`Kategorie setzen fehlgeschlagen: ${(e as Error).message}`);
-  }
-}
-
-/**
- * Ein-Klick-Vier-Augen-Freigabe: der Klick IST die explizite menschliche Freigabe UND
- * fuegt den Entwurf direkt in die Outlook-Antwort ein. KEIN Auto-Versand -- der finale
- * „Senden"-Klick bleibt in Outlook beim Nutzer. Die Invariante bleibt technisch erzwungen:
- * gate.approve() (Freigabe protokollieren) + gate.insert() (wirft ohne gueltige Freigabe).
- */
-async function onApproveAndInsert(): Promise<void> {
-  setError('');
-  const text = getEditor().value;
-  if (!text.trim()) {
-    setError('Leerer Entwurf kann nicht freigegeben werden.');
-    return;
-  }
-  const profile = Office.context.mailbox.userProfile;
-  const approver = profile?.displayName || profile?.emailAddress || 'unbekannter Nutzer';
-  try {
-    gate.approve(approver, text, detectedSurface);
-    const record = await gate.insert(insertIntoOutlook, text);
-    reflectApprovalState();
-    renderAuditLog();
-    setStatus(
-      `Freigegeben von ${record.approver} und in die Antwort eingefuegt. ` +
-        'Bitte in Outlook final pruefen und selbst senden.'
-    );
-  } catch (e) {
-    setError(`Freigabe/Einfuegen fehlgeschlagen: ${(e as Error).message}`);
-    reflectApprovalState();
   }
 }
 
@@ -708,7 +665,6 @@ function wireButton(id: string, handler: () => void | Promise<void>): void {
       setError(`Fehler: ${(e as Error).message ?? e}`);
     } finally {
       btn.disabled = false;
-      reflectApprovalState();
     }
   });
 }
@@ -736,19 +692,18 @@ Office.onReady((info) => {
     detectedSurface === 'reply' ? 'Modus: Lesen (Antwort)' : 'Modus: Verfassen';
 
   wireButton('btnCreateDraft', onCreateDraft);
-  wireButton('btnImprove', onImprove);
   wireButton('btnSummary', onSummary);
   wireButton('btnCategorize', onCategorize);
-  wireButton('btnApprove', onApproveAndInsert);
   wireButton('btnExtractTasks', onExtractTasks);
   wireButton('btnGraphTest', onGraphTest);
-
-  getEditor().addEventListener('input', onEditorChanged);
 
   initStyleSettings();
   initSignatureSettings();
 
-  onEditorChanged();
   renderAuditLog();
   renderCrmAudit();
+
+  // Zusammenfassung direkt einmalig laden (deterministisch, ohne simulierten
+  // Klick/Polling). Fire-and-forget: blockiert die Initialisierung nicht.
+  void autoSummarizeOnce();
 });

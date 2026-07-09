@@ -15,6 +15,7 @@
  */
 
 import type { SentMailMessage } from './graphClient';
+import { createRoamingStore, type LocalStorageLike, type RoamingStore } from './roamingStore';
 
 export const SIGNATURE_KEY = 'emailassistant.signature';
 export const MAX_SIGNATURE_CHARS = 1200;
@@ -31,74 +32,18 @@ export function normalizeSignature(raw: unknown): string {
     .slice(0, MAX_SIGNATURE_CHARS);
 }
 
-type LocalStorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+/** Store-Typ (Alias auf den gemeinsamen RoamingStore -- API unverändert). */
+export type SignatureStore = RoamingStore;
 
-export interface SignatureStore {
-  read(): string;
-  persist(value: string): void;
-}
-
-/** Store analog zu styleProfile.createRoamingStyleStore (Roaming + localStorage). */
+/**
+ * Store: sitzungsübergreifend über den gemeinsamen roamingStore (RoamingSettings
+ * mit saveAsync-Retry + localStorage-Fallback, Goal 1). Signatur unverändert.
+ */
 export function createRoamingSignatureStore(
-  getOffice: () => unknown = () => (globalThis as { Office?: unknown }).Office,
-  getLocal: () => LocalStorageLike | null = () =>
-    typeof localStorage !== 'undefined' ? localStorage : null
+  getOffice?: () => unknown,
+  getLocal?: () => LocalStorageLike | null
 ): SignatureStore {
-  const roaming = (): {
-    get: (k: string) => unknown;
-    set: (k: string, v: unknown) => void;
-    remove: (k: string) => void;
-    saveAsync: (cb: () => void) => void;
-  } | null => {
-    try {
-      const office = getOffice() as {
-        context?: { roamingSettings?: ReturnType<typeof roaming> };
-      };
-      return office?.context?.roamingSettings ?? null;
-    } catch {
-      return null;
-    }
-  };
-
-  return {
-    read(): string {
-      try {
-        const v = roaming()?.get(SIGNATURE_KEY);
-        if (typeof v === 'string' && v.trim()) return normalizeSignature(v);
-      } catch {
-        /* Roaming nicht verfuegbar -> Fallback */
-      }
-      try {
-        return normalizeSignature(getLocal()?.getItem(SIGNATURE_KEY) ?? '');
-      } catch {
-        return '';
-      }
-    },
-    persist(value: string): void {
-      const v = normalizeSignature(value);
-      try {
-        const l = getLocal();
-        if (l) {
-          if (v) l.setItem(SIGNATURE_KEY, v);
-          else l.removeItem(SIGNATURE_KEY);
-        }
-      } catch {
-        /* localStorage voll/gesperrt */
-      }
-      try {
-        const r = roaming();
-        if (r) {
-          if (v) r.set(SIGNATURE_KEY, v);
-          else r.remove(SIGNATURE_KEY);
-          r.saveAsync(() => {
-            /* fire-and-forget */
-          });
-        }
-      } catch {
-        /* Roaming nicht verfuegbar */
-      }
-    },
-  };
+  return createRoamingStore(SIGNATURE_KEY, normalizeSignature, getOffice, getLocal);
 }
 
 /** Kandidat fuer den Signatur-Block EINER gesendeten Mail (Text). */

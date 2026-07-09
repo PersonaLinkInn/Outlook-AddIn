@@ -323,13 +323,19 @@
     #crmAudit { list-style: none; padding: 0; margin: var(--s2) 0 0; font-size: 11.5px; color: var(--text-2); display: flex; flex-direction: column; gap: 3px; }
     #crmAudit strong { color: var(--text); }
 
-    /* ---- Zusammenfassung (flach) ---- */
+    /* ---- Zusammenfassung (flach, stichpunktartig) ---- */
     .summary-card { background: transparent; border: 0; border-left: 3px solid var(--accent); border-radius: 0; padding: 2px 0 2px var(--s3); }
     .summary-card .ki-badge { margin-bottom: var(--s2); }
     .summary-card .ki-mark { display: flex; margin-bottom: var(--s2); }
     .summary-card p { margin: var(--s2) 0 0; }
     .summary-card ul { margin: var(--s2) 0 0; padding-left: 18px; }
     .summary-card li { margin-bottom: 3px; }
+    .summary-points { list-style: disc; }
+    .summary-lead { font-size: 12px; color: var(--text-2); }
+
+    /* ---- KI-Hinweis (Direkt-Antwortfenster-Flow) ---- */
+    .ki-notice { font-size: 12px; color: var(--ki-text, var(--text-2)); margin: var(--s2) 0 0; }
+    .ki-notice:empty { display: none; }
 
     /* ---- Diagnose ---- */
     #btnGraphTest { width: 100%; }
@@ -405,9 +411,19 @@
         <summary class="panel-head"><span class="panel-title"><span class="dot" aria-hidden="true"></span>KI-Antwort</span></summary>
         <div class="panel-body">
           <button id="btnCreateDraft" class="btn-hero">KI-Antwort erzeugen</button>
+          <p class="subtitle compact">Der KI-Entwurf (inkl. Signatur) öffnet sich direkt im Outlook-Antwortfenster. Kein automatischer Versand — dort prüfen und selbst senden.</p>
           <div class="btn-row">
             <button id="btnSummary" class="secondary">Zusammenfassung neu</button>
             <button id="btnCategorize" class="secondary">Kategorisieren</button>
+          </div>
+          <!-- Kategorie-/Dringlichkeits-Badge (Kategorisieren-Aktion) -->
+          <div id="catBadge" class="badge-row"></div>
+          <!-- Sichtbare KI-Kennzeichnung (EU AI Act) + Freigabe-Protokoll -->
+          <p class="ki-notice" id="draftHint"></p>
+          <div class="approval-block">
+            <p class="approval-block-title">Vier-Augen-Protokoll</p>
+            <p class="fineprint">„KI-Antwort erzeugen" öffnet den Entwurf direkt im Outlook-Antwortfenster (protokolliert). Geprüft und gesendet wird dort durch dich — kein automatischer Versand.</p>
+            <ul id="auditLog" class="audit-log"></ul>
           </div>
           <!-- Verdrahtungs-Hooks fuer taskpane.ts: Standardwerte, UI bewusst ausgeblendet.
                (Ton=sachlich, Laenge=mittel, Sprache=de, Varianten=1) -->
@@ -449,44 +465,6 @@
           <div id="crmArea" style="display:none">
             <p class="fineprint">Anlage ist technisch erst nach expliziter Bestätigung und manueller Listenwahl möglich. Keine automatische Anlage, keine automatische Personen-Zuweisung.</p>
             <ul id="crmAudit"></ul>
-          </div>
-        </div>
-      </details>
-
-      <!-- ============ Entwurf & Freigabe (erscheint erst nach Generierung) ============ -->
-      <details class="panel" id="panelResult" hidden>
-        <summary class="panel-head"><span class="panel-title"><span class="dot" aria-hidden="true"></span>Entwurf &amp; Freigabe</span></summary>
-        <div class="panel-body">
-          <!-- Kategorie-/Dringlichkeits-Badge -->
-          <div id="catBadge" class="badge-row"></div>
-
-          <!-- Varianten (wird per JS ersetzt) -->
-          <div id="variants"></div>
-
-          <!-- Entwurfs-Editor + 4-Augen-Freigabe -->
-          <div class="draft-card" id="draftArea" style="display:none">
-            <ol class="flow" aria-hidden="true">
-              <li>Entwurf</li>
-              <li>Prüfen</li>
-              <li class="key">Freigeben &amp; Einfügen</li>
-            </ol>
-
-            <div id="kiBadge"></div>
-            <label class="editor-label" for="draftEditor">Entwurf frei editierbar — jede Änderung widerruft die Freigabe.</label>
-            <textarea id="draftEditor" aria-label="KI-Entwurf, editierbar"></textarea>
-            <div class="btn-row">
-              <button id="btnImprove" class="secondary">Verbessern</button>
-            </div>
-
-            <div class="approval-block">
-              <p class="approval-block-title">Vier-Augen-Freigabe</p>
-              <p class="approval-hint" id="approvalHint">Noch nicht freigegeben.</p>
-              <div class="approval-actions">
-                <button id="btnApprove" class="approve approve-hero">Freigeben &amp; in Antwort einfügen</button>
-              </div>
-              <p class="fineprint">Ein Klick bestätigt die Prüfung (Vier-Augen) und fügt den Entwurf in die Outlook-Antwort ein. Kein automatischer Versand — in Outlook final prüfen und selbst senden.</p>
-              <ul id="auditLog" class="audit-log"></ul>
-            </div>
           </div>
         </div>
       </details>
@@ -544,6 +522,7 @@
             <button type="button" id="btnResetSignature" class="secondary">Zurücksetzen</button>
           </div>
           <p class="fineprint" id="signatureStatus"></p>
+          <p class="fineprint">Tipp: Damit die Signatur nicht doppelt erscheint, im Outlook die automatische Antwort-Signatur deaktivieren — der KI-Entwurf bringt die hinterlegte Signatur bereits mit.</p>
         </section>
         <section class="settings-section">
           <p class="section-h">Diagnose</p>
@@ -579,22 +558,13 @@
         return true;
       }
       function check() {
-        ['summaryPanel', 'draftArea', 'crmArea'].forEach(function (id) {
+        ['summaryPanel', 'crmArea'].forEach(function (id) {
           var el = document.getElementById(id);
           if (el && getComputedStyle(el).display !== 'none') openPanel(el);
         });
-        ['variants', 'crmProposals'].forEach(function (id) {
+        ['crmProposals'].forEach(function (id) {
           if (hasRealContent(document.getElementById(id))) openPanel(document.getElementById(id));
         });
-        // "Entwurf & Freigabe" erst einblenden, wenn ein Entwurf/Varianten/Kategorie vorliegt.
-        var pr = document.getElementById('panelResult');
-        if (pr) {
-          var draftEl = document.getElementById('draftArea');
-          var show = hasRealContent(document.getElementById('variants'))
-            || (draftEl && getComputedStyle(draftEl).display !== 'none')
-            || hasRealContent(document.getElementById('catBadge'));
-          if (show) { pr.hidden = false; if (!pr.open) pr.open = true; }
-        }
         // Lade-Hinweis der Zusammenfassung ausblenden, sobald Inhalt da ist.
         var sp = document.getElementById('summaryPanel');
         var hint = document.getElementById('summaryHint');
@@ -619,54 +589,8 @@
     })();
   </script>
 
-  <script>
-    // ----------------------------------------------------------------------- //
-    // Bedien-Glue (rein Darstellung, keine Geschaeftslogik):
-    // Zusammenfassung wird nach dem Laden EINMAL automatisch angestossen,
-    // indem der bestehende (in taskpane.ts verdrahtete) #btnSummary geklickt
-    // wird. Kein neuer Backend-Aufruf-Pfad, keine geaenderten Hooks.
-    // ----------------------------------------------------------------------- //
-    (function () {
-      function autoSummary() {
-        var btn = document.getElementById('btnSummary');
-        var sp = document.getElementById('summaryPanel');
-        var hint = document.getElementById('summaryHint');
-        if (!btn) return;
-        var clicks = 0, polls = 0;
-        function filled() {
-          return sp && getComputedStyle(sp).display !== 'none' && sp.innerHTML.trim().length > 0;
-        }
-        (function attempt() {
-          polls++;
-          if (filled()) return;                       // Zusammenfassung da -> fertig
-          if (clicks < 2) {                            // hoechstens 2 Ausloese-Versuche
-            try { btn.click(); } catch (e) {}
-            clicks++;
-            setTimeout(attempt, 900);                  // warten, ob es laedt
-            return;
-          }
-          if (polls > 24) {                            // ~ Timeout -> Hinweis neutralisieren
-            if (hint) {
-              var s = hint.querySelector('.spin'); if (s) s.remove();
-              hint.textContent = 'Zusammenfassung nicht verfuegbar. Über „Zusammenfassung neu" erneut versuchen.';
-            }
-            return;
-          }
-          setTimeout(attempt, 500);                     // nur noch auf Befuellung warten
-        })();
-      }
-
-      function start() {
-        if (window.Office && Office.onReady) {
-          Office.onReady(function () { setTimeout(autoSummary, 400); });
-        } else {
-          setTimeout(autoSummary, 600);
-        }
-      }
-      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
-      else start();
-    })();
-  </script>
+  <!-- Auto-Zusammenfassung läuft jetzt deterministisch in taskpane.ts
+       (autoSummarizeOnce, direkter Aufruf ohne simulierten Klick/Polling). -->
 
   <script>
     // ----------------------------------------------------------------------- //

@@ -85,8 +85,8 @@ const STATIC_IDS = [
   'status', 'error', 'surfaceInfo', 'requirementWarning',
   'optTon', 'optLaenge', 'optSprache', 'optVarianten',
   'btnCreateDraft', 'btnSummary', 'btnCategorize', 'catBadge', 'summaryPanel',
-  'variants', 'draftArea', 'kiBadge', 'draftEditor', 'btnImprove',
-  'approvalHint', 'btnApprove', 'auditLog',
+  // Direkt-Antwortfenster-Flow (2026-07-08): KI-Hinweis + Freigabe-Protokoll.
+  'draftHint', 'auditLog',
   'btnExtractTasks', 'crmProposals', 'crmArea', 'crmAudit',
   'btnGraphTest',
   // Branding/Settings (von taskpane.ts NICHT angefasst, aber im DOM vorhanden):
@@ -185,13 +185,13 @@ const SUMMARY_TEXT = 'Kunde fragt nach Liefertermin.';
 
 function responder(pathname, body) {
   if (pathname.endsWith('/draft')) {
-    const improve = body && body.options && body.options.mode === 'improve';
-    if (improve) {
+    if (captured._emptyDraft) {
+      // Leer-Entwurf-Fall (No-Auto-Send: nichts oeffnen).
       return {
-        ki_generiert: true, mode: 'improve', ton: 'sachlich', laenge: 'mittel', sprache: 'de',
+        ki_generiert: true, mode: 'reply', ton: 'sachlich', laenge: 'mittel', sprache: 'de',
         kategorie: 'Anfrage', dringlichkeit: 'normal', antwort_noetig: true, zusammenfassung: [],
-        varianten: [{ betreff: 'Re: Testbetreff', antwort: IMPROVED }],
-        betreff: 'Re: Testbetreff', antwort: IMPROVED,
+        varianten: [{ betreff: 'Re: Testbetreff', antwort: '' }],
+        betreff: 'Re: Testbetreff', antwort: '',
       };
     }
     return {
@@ -279,6 +279,11 @@ function buildOffice({ surface = 'reply', isSetSupported = true } = {}) {
 // --------------------------------------------------------------------------- //
 // 4) Frischer Lauf von taskpane.ts (frischer Modul-Zustand: neues ReleaseGate etc.).
 // --------------------------------------------------------------------------- //
+/** Laesst offene Microtasks/Timer (z. B. autoSummarizeOnce) austrudeln. */
+async function settle() {
+  for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0));
+}
+
 async function loadTaskpane(opts = {}) {
   buildDom();
   installFetch();
@@ -290,6 +295,7 @@ async function loadTaskpane(opts = {}) {
     throw new Error('taskpane.js hat keinen Office.onReady-Callback registriert');
   }
   await pendingOnReady({ host: Office.HostType.Outlook, platform: 'PC' });
+  await settle(); // autoSummarizeOnce (fire-and-forget) abwarten
 }
 
 // --------------------------------------------------------------------------- //
@@ -298,32 +304,23 @@ async function main() {
   console.log('\n[A] Initialzustand nach Office.onReady (Lesen/Antwort)');
   await loadTaskpane({ surface: 'reply', isSetSupported: true });
 
-  assert(
-    /Bitte Entwurf pruefen/.test(getEl('approvalHint').textContent),
-    'A1 Initial-Hinweis "Bitte Entwurf pruefen" (nicht freigegeben)'
-  );
-  assert(getEl('btnApprove')._has('click'), 'A2 btnApprove (Ein-Klick-Freigabe) ist verdrahtet');
-  assert(getEl('surfaceInfo').textContent === 'Modus: Lesen (Antwort)', 'A3 Surface = Lesen erkannt');
+  assert(getEl('btnCreateDraft')._has('click'), 'A1 btnCreateDraft ist verdrahtet');
+  assert(getEl('surfaceInfo').textContent === 'Modus: Lesen (Antwort)', 'A2 Surface = Lesen erkannt');
   assert(
     getEl('requirementWarning').style.display !== 'block',
-    'A4 keine Requirement-Warnung wenn Mailbox 1.1 unterstuetzt'
+    'A3 keine Requirement-Warnung wenn Mailbox 1.1 unterstuetzt'
   );
-
-  // A5: Freigabe-Klick mit LEEREM Editor -> abgelehnt, KEIN Office-Schreibpfad ausgeloest.
-  await click('btnApprove');
-  assert(captured.replyHtml === undefined, 'A5 leerer Entwurf loest displayReplyForm NICHT aus');
-  assert(/Leerer Entwurf/i.test(getEl('error').textContent), 'A5 Fehlermeldung "Leerer Entwurf"');
-  assert(
-    /Bitte Entwurf pruefen/.test(getEl('approvalHint').textContent),
-    'A5 weiterhin nicht freigegeben'
-  );
+  // A4: Auto-Zusammenfassung laeuft einmalig beim Laden (deterministisch, ohne Klick).
+  assert(getEl('summaryPanel').innerHTML.includes(SUMMARY_TEXT),
+    'A4 Auto-Zusammenfassung wurde beim Laden geladen');
 
   // ===================================================================== //
-  console.log('\n[B] btnCreateDraft: Regler -> /draft-Payload, Varianten -> Editor, KI-Badge');
+  console.log('\n[B] btnCreateDraft: Regler -> /draft-Payload UND direktes Antwortfenster');
   getEl('optTon').value = 'freundlich';
   getEl('optLaenge').value = 'lang';
   getEl('optSprache').value = 'en';
   getEl('optVarianten').value = '3';
+  captured.replyHtml = undefined;
   await click('btnCreateDraft');
 
   const u = new URL(captured.lastUrl);
@@ -340,69 +337,38 @@ async function main() {
       /liefern/i.test(captured.lastBody.mail.body),
     'B3 Mail (von/betreff/body) aus Office.item im Payload'
   );
-  assert(getEl('draftEditor').value === DRAFT_V1, 'B4 erste Variante in den Editor geladen');
-  assert(getEl('draftArea').style.display === 'block', 'B5 Entwurfsbereich eingeblendet');
-  assert(/KI-generiert/.test(getEl('kiBadge').innerHTML), 'B6 KI-Badge bei /draft sichtbar (EU AI Act)');
-  assert(/Dringlichkeit/.test(getEl('catBadge').innerHTML), 'B7 Kategorie-Badge aus /draft befuellt');
-  // No-Auto-Send: ein frischer Entwurf ist NICHT automatisch freigegeben/eingefuegt.
-  assert(
-    /Bitte Entwurf pruefen/.test(getEl('approvalHint').textContent),
-    'B8 nach Entwurf weiterhin NICHT freigegeben (kein Auto-Approve)'
-  );
-  assert(captured.replyHtml === undefined, 'B9 Entwurf-Erzeugung fuegt NICHTS automatisch ein');
+  // Direkt-Flow: das Antwortfenster oeffnet SOFORT (kein Vorschau-Panel).
+  assert(typeof captured.replyHtml === 'string' && captured.replyHtml.includes('Variante eins'),
+    'B4 Entwurf oeffnet direkt via displayReplyForm (einziger Schreibpfad)');
+  // KI-Kennzeichnung bleibt sichtbar (Hinweiszeile, keine Vorschau-Badge mehr).
+  assert(/KI-generiert/.test(getEl('draftHint').textContent), 'B5 sichtbarer KI-Hinweis (EU AI Act)');
+  // Freigabe protokolliert (wer/wann, hash-only).
+  assert(/Test Pruefer/.test(getEl('auditLog').innerHTML), 'B6 Oeffnen protokolliert (Vier-Augen-Audit)');
+  // No-Auto-Send: displayReplyForm OEFFNET nur, Status nennt "selbst senden".
+  assert(/selbst senden/.test(getEl('status').textContent) && /Antwortfenster/.test(getEl('status').textContent),
+    'B7 Status: im Antwortfenster pruefen + selbst senden (kein Auto-Versand)');
 
   // ===================================================================== //
-  console.log('\n[C] Ein-Klick: btnApprove gibt frei UND fuegt via Freigabe-Gate ein');
-  await click('btnApprove');
-  assert(typeof captured.replyHtml === 'string' && captured.replyHtml.length > 0,
-    'C1 Freigabe-Klick ruft displayReplyForm (einziger Schreibpfad)');
-  assert(captured.replyHtml.includes('Variante eins'), 'C2 eingefuegter Text = freigegebener Entwurf (als HTML)');
-  assert(/Freigegeben und in die Antwort eingefuegt/.test(getEl('approvalHint').textContent),
-    'C3 Hinweis "Freigegeben und eingefuegt"');
-  assert(/Freigegeben von/.test(getEl('auditLog').innerHTML) && /Test Pruefer/.test(getEl('auditLog').innerHTML),
-    'C4 Freigabe protokolliert (wer)');
-  assert(/Freigegeben von Test Pruefer/.test(getEl('status').textContent)
-      && /selbst senden/.test(getEl('status').textContent),
-    'C5 Status nennt Freigebenden + "selbst senden" (kein Auto-Versand)');
-
-  // ===================================================================== //
-  console.log('\n[D] Editor-Aenderung nach Freigabe widerruft die Freigabe (ReleaseGate)');
-  getEl('draftEditor').value = 'Komplett anderer, nicht freigegebener Text.';
-  await fire('draftEditor', 'input');
-  assert(
-    /Bitte Entwurf pruefen/.test(getEl('approvalHint').textContent),
-    'D1 Editor-Aenderung widerruft die Freigabe (Hinweis zurueckgesetzt)'
-  );
-  // D2: Der geaenderte Text wird erst durch einen NEUEN expliziten Klick freigegeben+eingefuegt.
+  console.log('\n[C] No-Auto-Send: Leerer Entwurf oeffnet NICHTS');
+  // Backend liefert leere Variante -> nichts wird geoeffnet.
   captured.replyHtml = undefined;
-  await click('btnApprove');
-  assert(typeof captured.replyHtml === 'string' && captured.replyHtml.includes('Komplett anderer'),
-    'D2 erneuter Klick gibt den GEAENDERTEN Text explizit frei und fuegt ihn ein');
+  const savedResponder = captured._emptyDraft;
+  captured._emptyDraft = true; // responder liefert leere antwort
+  await click('btnCreateDraft');
+  assert(captured.replyHtml === undefined, 'C1 leerer KI-Entwurf loest displayReplyForm NICHT aus');
+  assert(/Leerer KI-Entwurf/i.test(getEl('error').textContent), 'C2 Fehlermeldung "Leerer KI-Entwurf"');
+  captured._emptyDraft = savedResponder;
 
   // ===================================================================== //
-  console.log('\n[E] btnImprove: mode=improve + nutzer_text; verbesserter Text wieder ungeprueft');
-  getEl('draftEditor').value = 'Mein eigener Rohtext zum Verbessern.';
-  await fire('draftEditor', 'input');
-  captured.replyHtml = undefined;
-  await click('btnImprove');
-  assert(new URL(captured.lastUrl).pathname === '/draft', 'E1 Verbessern geht an /draft');
-  assert(captured.lastBody.options.mode === 'improve', 'E2 mode = improve');
-  assert(captured.lastBody.nutzer_text === 'Mein eigener Rohtext zum Verbessern.', 'E3 nutzer_text = aktueller Editortext');
-  assert(getEl('draftEditor').value === IMPROVED, 'E4 verbesserter Text im Editor');
-  assert(/KI-generiert/.test(getEl('kiBadge').innerHTML), 'E5 KI-Badge auch bei Verbessern');
-  assert(
-    /Bitte Entwurf pruefen/.test(getEl('approvalHint').textContent) && captured.replyHtml === undefined,
-    'E6 verbesserter Text ist NICHT auto-freigegeben/-eingefuegt'
-  );
-
-  // ===================================================================== //
-  console.log('\n[F] btnSummary: /summary -> Zusammenfassungs-Panel mit KI-Badge');
+  console.log('\n[F] btnSummary: /summary -> kurze, stichpunktartige Zusammenfassung (Stichpunkte zuerst)');
+  await loadTaskpane({ surface: 'reply', isSetSupported: true });
   getEl('optSprache').value = 'de';
   await click('btnSummary');
   assert(new URL(captured.lastUrl).pathname === '/summary', 'F1 Aufruf geht an /summary');
   assert(captured.lastBody.sprache === 'de', 'F2 Sprache aus Regler an /summary');
   assert(getEl('summaryPanel').style.display === 'block', 'F3 Zusammenfassungs-Panel eingeblendet');
-  assert(getEl('summaryPanel').innerHTML.includes(SUMMARY_TEXT), 'F4 Zusammenfassungstext gerendert');
+  assert(getEl('summaryPanel').innerHTML.includes('Liefertermin offen'), 'F4 Kernpunkte (Stichpunkte) gerendert');
+  assert(/summary-points/.test(getEl('summaryPanel').innerHTML), 'F4b Stichpunkte-Liste (summary-points) zuerst');
   assert(/KI-generiert/.test(getEl('summaryPanel').innerHTML), 'F5 KI-Badge bei Zusammenfassung (EU AI Act)');
 
   // ===================================================================== //
@@ -431,17 +397,17 @@ async function main() {
   assert(getEl('requirementWarning').style.display === 'block', 'J1 Warnung eingeblendet wenn 1.1 nicht unterstuetzt');
 
   // ===================================================================== //
-  console.log('\n[K] Verfassen-Surface: Insert via body.setAsync statt displayReplyForm');
+  console.log('\n[K] Verfassen-Surface: Direkt-Flow schreibt via body.setAsync statt displayReplyForm');
   await loadTaskpane({ surface: 'compose', isSetSupported: true });
   assert(getEl('surfaceInfo').textContent === 'Modus: Verfassen', 'K1 Surface = Verfassen erkannt');
+  captured.setAsyncHtml = undefined;
   await click('btnCreateDraft');
-  await click('btnApprove');
   assert(captured.replyHtml === undefined, 'K2 Verfassen nutzt NICHT displayReplyForm');
   assert(typeof captured.setAsyncHtml === 'string' && captured.setAsyncHtml.includes('Variante eins'),
     'K3 Verfassen schreibt via body.setAsync (hinter Freigabe-Gate)');
 
   // ===================================================================== //
-  console.log('\n[M] Schreibstil-Profil: Einstellung -> /draft-Payload (reply + improve)');
+  console.log('\n[M] Schreibstil-Profil: Einstellung -> /draft-Payload');
   await loadTaskpane({ surface: 'reply', isSetSupported: true });
   assert(/Kein Stilprofil/.test(getEl('styleStatus').textContent),
     'M1 initial: kein Profil -> Standard-Stil-Hinweis');
@@ -450,40 +416,35 @@ async function main() {
   assert(/aktiv/i.test(getEl('styleStatus').textContent), 'M2 Status zeigt aktives Profil');
   await click('btnCreateDraft');
   assert(captured.lastBody.stil_profil === 'Du-Form, Abschluss: Beste Gruesse',
-    'M3 stil_profil im /draft-Payload (reply)');
-  await click('btnImprove');
-  assert(captured.lastBody.options.mode === 'improve'
-      && captured.lastBody.stil_profil === 'Du-Form, Abschluss: Beste Gruesse',
-    'M4 stil_profil auch im improve-Payload');
+    'M3 stil_profil im /draft-Payload');
   await click('btnResetStyle');
-  assert(/Kein Stilprofil/.test(getEl('styleStatus').textContent), 'M5 Status nach Zuruecksetzen');
+  assert(/Kein Stilprofil/.test(getEl('styleStatus').textContent), 'M4 Status nach Zuruecksetzen');
   await click('btnCreateDraft');
   assert(!('stil_profil' in captured.lastBody),
-    'M6 nach Zuruecksetzen KEIN stil_profil-Feld im Payload');
+    'M5 nach Zuruecksetzen KEIN stil_profil-Feld im Payload');
 
   // ===================================================================== //
-  console.log('\n[N] Signatur: wird an den Entwurf angehaengt + signatur_vorhanden an /draft');
+  console.log('\n[N] Signatur: an den Entwurf angehaengt + signatur_vorhanden + im geoeffneten Antwortfenster');
   await loadTaskpane({ surface: 'reply', isSetSupported: true });
   assert(/Keine Signatur/.test(getEl('signatureStatus').textContent),
     'N1 initial: keine Signatur -> Hinweis');
-  // Signatur setzen (Store schreibt in localStorage/Office -> im Shim gefangen;
-  // die Modul-Variable wird durch den Klick-Handler dennoch gesetzt).
   getEl('setSignature').value = 'Mit freundlichen Gruessen\nMax Mustermann';
   await click('btnApplySignature');
   assert(/Signatur aktiv/.test(getEl('signatureStatus').textContent), 'N2 Status zeigt aktive Signatur');
+  captured.replyHtml = undefined;
   await click('btnCreateDraft');
   assert(captured.lastBody.signatur_vorhanden === true, 'N3 signatur_vorhanden im /draft-Payload');
-  assert(/Max Mustermann/.test(getEl('draftEditor').value)
-      && /Mit freundlichen Gruessen/.test(getEl('draftEditor').value),
-    'N4 Signatur an den generierten Entwurf angehaengt');
-  assert(getEl('draftEditor').value.trimEnd().endsWith('Max Mustermann'),
-    'N5 Entwurf endet mit der Signatur');
-  // Zuruecksetzen -> kein Flag mehr, keine Signatur im Editor.
+  // Signatur landet im DIREKT geoeffneten Antwortfenster (kein Editor mehr).
+  assert(/Max Mustermann/.test(captured.replyHtml) && /Mit freundlichen Gruessen/.test(captured.replyHtml),
+    'N4 Signatur im geoeffneten Antwortfenster enthalten');
+  assert(captured.replyHtml.trimEnd().endsWith('Max Mustermann'),
+    'N5 Antwort endet mit der Signatur');
   await click('btnResetSignature');
+  captured.replyHtml = undefined;
   await click('btnCreateDraft');
   assert(!('signatur_vorhanden' in captured.lastBody) || captured.lastBody.signatur_vorhanden === undefined,
     'N6 nach Reset kein signatur_vorhanden-Flag');
-  assert(!/Mustermann/.test(getEl('draftEditor').value), 'N7 nach Reset keine Signatur im Entwurf');
+  assert(!/Mustermann/.test(captured.replyHtml || ''), 'N7 nach Reset keine Signatur im Antwortfenster');
 
   // ===================================================================== //
   console.log('\n[L] Statische Verdrahtungs-Invarianten (Audit: kein Control ohne Handler)');
@@ -491,26 +452,29 @@ async function main() {
   const ts = fs.readFileSync(path.join(SRC, 'taskpane.ts'), 'utf8');
 
   // L1: jeder taskpane.ts-verdrahtete Button existiert im HTML und wird via wireButton verdrahtet.
-  const tsWired = ['btnCreateDraft', 'btnImprove', 'btnSummary', 'btnCategorize', 'btnApprove', 'btnExtractTasks', 'btnGraphTest'];
+  const tsWired = ['btnCreateDraft', 'btnSummary', 'btnCategorize', 'btnExtractTasks', 'btnGraphTest'];
   for (const id of tsWired) {
     assert(html.includes(`id="${id}"`), `L1 ${id} existiert im HTML`);
     assert(new RegExp(`wireButton\\('${id}'`).test(ts), `L1 ${id} via wireButton verdrahtet`);
   }
-  // L1b: JEDER per $('...')-Literal referenzierte Hook aus taskpane.ts existiert im HTML
-  // (ersetzt die Hook-Abdeckung der obsoleten proof_theme_views_jsdom.cjs; dynamische
-  // taskFieldId-Hooks sind in crmRender-Proofs abgedeckt).
+  // L1b: JEDER per $('...')-Literal referenzierte Hook aus taskpane.ts existiert im HTML.
   const hookIds = [...new Set([...ts.matchAll(/\$\('([^']+)'\)/g)].map((m) => m[1]))];
-  assert(hookIds.length >= 18, `L1b taskpane.ts referenziert >=18 statische Hooks (ist ${hookIds.length})`);
+  assert(hookIds.length >= 15, `L1b taskpane.ts referenziert >=15 statische Hooks (ist ${hookIds.length})`);
   for (const id of hookIds) {
     assert(html.includes(`id="${id}"`), `L1b Hook #${id} existiert im HTML`);
   }
+  // L1c: Der EINZIGE Office-Schreibpfad (displayReplyForm/setAsync) laeuft NUR ueber
+  // gate.insert -- onCreateDraft ruft ihn NICHT direkt auf (Vier-Augen-Auflage #1).
+  assert(/gate\.insert\(insertIntoOutlook/.test(ts), 'L1c Schreibpfad laeuft ueber gate.insert');
+  assert((ts.match(/insertIntoOutlook/g) || []).length <= 3,
+    'L1c insertIntoOutlook nur an der Gate-Stelle referenziert (Definition + gate.insert)');
   // L2: Branding-/Settings-Buttons sind im Inline-Skript verdrahtet (getElementById im HTML).
   for (const id of ['btnSettings', 'btnSettingsClose', 'btnApplyBranding', 'btnResetBranding']) {
     assert(html.includes(`id="${id}"`), `L2 ${id} existiert im HTML`);
     assert(new RegExp(`getElementById\\('${id}'\\)`).test(html), `L2 ${id} im Branding-Inline-Skript referenziert`);
   }
-  // L3: Auto-Open-Observer beobachtet die fuenf Ausgabe-Container.
-  for (const id of ['variants', 'crmProposals', 'summaryPanel', 'draftArea', 'crmArea']) {
+  // L3: Auto-Open-Observer beobachtet die verbliebenen Ausgabe-Container.
+  for (const id of ['crmProposals', 'summaryPanel', 'crmArea']) {
     assert(new RegExp(`'${id}'`).test(html), `L3 Auto-Open-Observer kennt Container ${id}`);
   }
   // L4: alle vier Regler-Selects existieren.

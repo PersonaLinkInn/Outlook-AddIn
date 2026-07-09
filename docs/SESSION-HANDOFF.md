@@ -3,6 +3,39 @@
 **Stand:** 2026-07-07 · **Rolle:** Project-Coordinator · **Pilot-Integration LÄUFT (zentral bereitgestellt)**
 *Diese Datei zuerst lesen. Sie überlebt `/compact` und Session-Wechsel.*
 
+## 🟢 STAND 2026-07-08 — Persistenz · kürzere Zusammenfassung · Direkt-Antwortfenster (3 Goals, supervidiert)
+
+Goal-Prompt: `docs/GOAL-PROMPT-Settings-Summary-DirectReply.md`. Supervidiert; disjunkte Arbeit an
+Subagents delegiert (Engine-Zusammenfassung; Compliance-Verdikt), Hot-File `taskpane.ts` als Single-Writer.
+
+**Goal 1 — Einstellungen sitzungsübergreifend (gehärtet):** neuer gemeinsamer `addin/src/roamingStore.ts`
+(RoamingSettings + localStorage) mit **saveAsync-Retry** — ein still fehlgeschlagenes Speichern (Einstellung
+nächste Sitzung weg) wird jetzt erkannt und 1× erneut versucht. `styleProfile.ts` + `signature.ts` laufen
+darüber (API unverändert). Nachweis: neu `proof_roamingstore.cjs` (Retry-Fall + Fallback-Schichten).
+
+**Goal 2 — Zusammenfassung kürzer/stichpunktartig + sauberer/schneller:** Engine `summary.py`
+`max_tokens 900→450`, Prompt auf **Stichpunkte zuerst** (kernpunkte 3–5, je ~≤8 Wörter; zusammenfassung
+max. 1–2 Sätze). Frontend: der fragile **Auto-Summary-Klick-Polling**-Inline-Skript wurde entfernt und durch
+einen **direkten einmaligen Aufruf** `autoSummarizeOnce()` in `taskpane.ts` ersetzt (deterministisch, kein
+Doppel-Trigger). Render zeigt Stichpunkte (`summary-points`) vor dem knappen Lead. (Engine-Teil via Subagent.)
+
+**Goal 3 — Antwort-Entwurf öffnet DIREKT das Outlook-Antwortfenster (statt Add-in-Vorschau):**
+`onCreateDraft` generiert (inkl. Signatur) und öffnet den Entwurf sofort im Outlook-Antwortfenster — **kein
+Vorschau-/Editor-Panel mehr**. Der frühere zweistufige Flow (erzeugen → freigeben&einfügen), der Editor,
+„Verbessern" und `btnApprove` sind entfernt; das Vorschau-Panel `panelResult` ist raus.
+- **🔒 Vier-Augen bleibt gewahrt** (Compliance-Verdikt „Freigabe mit Auflagen", `security-compliance-guard`,
+  via Subagent): Das Öffnen läuft AUSSCHLIESSLICH über das **ReleaseGate** (`setPending→approve→insert`),
+  `gate.insert` ist der einzige Schreibpfad; `displayReplyForm` **öffnet nur** und **sendet nie** (kein
+  Sende-API im Add-in). Öffnen wird **protokolliert** (hash-only Audit, sichtbar). KI-Kennzeichnung bleibt als
+  sichtbarer **Hinweis** (`draftHint`) statt Vorschau-Badge. Leerer Entwurf öffnet nichts. Doppel-Signatur:
+  Hinweis in den Einstellungen (Outlook-Auto-Antwortsignatur deaktivieren). **Trade-off dokumentiert:** die
+  finale Freigabe = der Send-Klick des Nutzers in Outlook (vom Add-in nicht beobachtet). Spec `addin-4augen-ui`
+  nachgezogen.
+- **Nachweis:** pytest **193/2**, addin **11/11 Suiten** (neu `proof_roamingstore.cjs`; `proof_addin.cjs` +
+  `proof_taskpane_ui.cjs` an den Direkt-Flow angepasst — B: direktes Öffnen via Gate + Audit + KI-Hinweis;
+  C: Leer-Entwurf öffnet nichts; F: Stichpunkte-first; N: Signatur im geöffneten Antwortfenster), Prod-Build sauber.
+- **Live nach Redeploy** (Backend summary + Frontend).
+
 ## 🟢 STAND 2026-07-07 (5) — KI-Entwurf übernimmt IMMER Signatur + Formatierung
 
 **Neu (Nutzer-Wunsch):** Der KI-Entwurf trägt jetzt immer die bestehende **Signatur** und behält die

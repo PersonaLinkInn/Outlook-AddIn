@@ -13,12 +13,15 @@
  * VORHER ANONYMISIERTER Mail-Paare). DSGVO: das Profil selbst muss anonym
  * gepflegt werden -- keine Klarnamen/Adressen Dritter.
  *
- * Speicherung wie das Firmen-Branding: Office RoamingSettings (roamt mit dem
- * Postfach ueber alle Clients) mit localStorage-Fallback. KEIN Mail-Inhalt.
+ * Speicherung: sitzungsübergreifend über den gemeinsamen `roamingStore`
+ * (Office RoamingSettings mit saveAsync-Retry + localStorage-Fallback, Goal 1).
+ * KEIN Mail-Inhalt.
  *
  * Bewusst Office-/DOM-frei bis auf injizierbare Storage-Zugriffe (lazy zur
  * Aufrufzeit aufgeloest) -> headless testbar (test/proof_styleprofile.cjs).
  */
+
+import { createRoamingStore, type LocalStorageLike, type RoamingStore } from './roamingStore';
 
 export const STYLE_PROFILE_KEY = 'emailassistant.styleprofile';
 
@@ -33,80 +36,17 @@ export function normalizeStyleProfile(raw: unknown): string {
     .slice(0, MAX_STYLE_PROFILE_CHARS);
 }
 
-export interface StyleStore {
-  /** Liest das gespeicherte Profil (normalisiert; '' wenn keines da ist). */
-  read(): string;
-  /** Persistiert das Profil ('' loescht). Fire-and-forget, wirft nie. */
-  persist(value: string): void;
-}
-
-type LocalStorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+/** Store-Typ (Alias auf den gemeinsamen RoamingStore -- API unverändert). */
+export type StyleStore = RoamingStore;
 
 /**
- * Default-Store: RoamingSettings (falls Office bereit) + localStorage-Fallback.
- * Beide Quellen werden LAZY zur Aufrufzeit aufgeloest -- das Modul kann damit
- * vor Office.onReady geladen werden. Alle Zugriffe sind fehlertolerant.
+ * Default-Store: sitzungsübergreifend über den gemeinsamen roamingStore
+ * (RoamingSettings mit saveAsync-Retry + localStorage-Fallback, Goal 1).
+ * Signatur/Parameter unverändert -> bestehende Aufrufer + Proofs bleiben gültig.
  */
 export function createRoamingStyleStore(
-  getOffice: () => unknown = () => (globalThis as { Office?: unknown }).Office,
-  getLocal: () => LocalStorageLike | null = () =>
-    typeof localStorage !== 'undefined' ? localStorage : null
+  getOffice?: () => unknown,
+  getLocal?: () => LocalStorageLike | null
 ): StyleStore {
-  const roaming = (): {
-    get: (k: string) => unknown;
-    set: (k: string, v: unknown) => void;
-    remove: (k: string) => void;
-    saveAsync: (cb: () => void) => void;
-  } | null => {
-    try {
-      const office = getOffice() as {
-        context?: { roamingSettings?: ReturnType<typeof roaming> };
-      };
-      return office?.context?.roamingSettings ?? null;
-    } catch {
-      return null;
-    }
-  };
-
-  return {
-    read(): string {
-      try {
-        const r = roaming();
-        const v = r?.get(STYLE_PROFILE_KEY);
-        if (typeof v === 'string' && v.trim()) return normalizeStyleProfile(v);
-      } catch {
-        /* RoamingSettings nicht verfuegbar -> Fallback */
-      }
-      try {
-        const l = getLocal();
-        return normalizeStyleProfile(l?.getItem(STYLE_PROFILE_KEY) ?? '');
-      } catch {
-        return '';
-      }
-    },
-    persist(value: string): void {
-      const v = normalizeStyleProfile(value);
-      try {
-        const l = getLocal();
-        if (l) {
-          if (v) l.setItem(STYLE_PROFILE_KEY, v);
-          else l.removeItem(STYLE_PROFILE_KEY);
-        }
-      } catch {
-        /* localStorage voll/gesperrt -> Roaming reicht */
-      }
-      try {
-        const r = roaming();
-        if (r) {
-          if (v) r.set(STYLE_PROFILE_KEY, v);
-          else r.remove(STYLE_PROFILE_KEY);
-          r.saveAsync(() => {
-            /* fire-and-forget */
-          });
-        }
-      } catch {
-        /* Roaming nicht verfuegbar -> localStorage reicht */
-      }
-    },
-  };
+  return createRoamingStore(STYLE_PROFILE_KEY, normalizeStyleProfile, getOffice, getLocal);
 }

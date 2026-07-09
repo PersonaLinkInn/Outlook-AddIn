@@ -343,13 +343,20 @@ async function main() {
 
     // Fund #2 (WS2-5): jeder KI-Badge in den generierten Render-Pfaden muss erzwungen sein
     // (zweites Argument true), damit die Pflicht-Kennzeichnung nicht vom Flag abhaengt.
+    // Seit dem Direkt-Antwortfenster-Flow (2026-07-08) traegt der KI-Entwurf seine
+    // Kennzeichnung als sichtbaren Text-Hinweis (draftHint), Summary/Categorize weiter als Badge.
     const badgeCalls = taskpane.match(/buildKiBadge\([^)]*\)/g) || [];
-    assert(badgeCalls.length >= 3, '4c taskpane.ts hat KI-Badge in den generierten Pfaden (>=3 Aufrufe)');
+    assert(badgeCalls.length >= 2, '4c taskpane.ts hat KI-Badge in den generierten Render-Pfaden (Summary/Categorize)');
     const unforced = badgeCalls.filter((c) => !/,\s*true\s*\)/.test(c));
     assert(
       unforced.length === 0,
       '4c jeder buildKiBadge-Aufruf in taskpane.ts erzwingt die Kennzeichnung (alwaysShow=true)',
       `nicht erzwungen: ${unforced.join(' | ')}`
+    );
+    // Direkt-Flow: KI-Kennzeichnung bleibt sichtbar als Hinweiszeile (Vier-Augen-Auflage #5).
+    assert(
+      /setDraftHint\(/.test(taskpane) && /KI-generiert/.test(taskpane),
+      '4d Direkt-Antwortfenster-Flow zeigt sichtbaren KI-Hinweis (EU AI Act)'
     );
   }
 

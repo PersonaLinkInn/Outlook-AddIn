@@ -44,19 +44,24 @@ def summarize_thread(cfg, thread, knowledge="", sprache="de"):
         "vielbeschaeftigten Sachbearbeiter zusammen. Beziehe dich AUSSCHLIESSLICH auf "
         "den tatsaechlichen Thread-Inhalt; erfinde keine Fakten, Preise oder Fristen.\n\n"
         + kb_block +
+        "Fasse dich KURZ und STICHPUNKTARTIG. Die Kernpunkte stehen im Vordergrund; "
+        "die Zusammenfassung ist nur ein knapper Einstieg.\n"
         "Antworte AUSSCHLIESSLICH mit gueltigem JSON, ohne Markdown, in genau "
         "diesem Format:\n"
-        '{"zusammenfassung": "2-4 Saetze, worum es im Thread geht und was offen ist",'
-        '"kernpunkte": ["Stichpunkt", "Stichpunkt"],'
+        '{"zusammenfassung": "max. 1-2 sehr kurze Saetze, nur der Kern",'
+        '"kernpunkte": ["kurzer Stichpunkt", "kurzer Stichpunkt"],'
         '"antwortoptionen": ["kurze Handlungs-/Antwortoption", "weitere Option"]}\n'
-        "'kernpunkte': 3-5 knappe Stichpunkte (Stichwortstil). "
+        "'kernpunkte': 3-5 sehr knappe Stichpunkte im Stichwortstil "
+        "(je max. ~8 Woerter, KEINE ganzen Saetze). "
+        "'zusammenfassung': maximal 1-2 sehr kurze Saetze, nur der Kern; "
+        "bei trivialem Thread darf sie sehr knapp ausfallen. "
         "'antwortoptionen': 2-3 konkrete, unterschiedliche moegliche Reaktionen "
         "(je ein knapper Satz), gegroundet auf Thread/Wissensbasis. "
         + sprach_hinweis(sprache)
     )
     user_msg = f"E-Mail-Thread:\n\n{verlauf[:8000]}"
 
-    text = llm_complete(cfg, system, user_msg, max_tokens=900)
+    text = llm_complete(cfg, system, user_msg, max_tokens=450)
     parsed = parse_json_block(text)
     return {
         "ki_generiert": True,

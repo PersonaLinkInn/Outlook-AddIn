@@ -95,7 +95,10 @@ function setError(msg: string): void {
 }
 
 function plainTextToHtml(text: string): string {
-  return escapeHtml(text).replace(/\n/g, '<br>');
+  // In ein Block-Element wrappen: es gibt Berichte, dass New Outlook "nackte"
+  // Text-HTML-Bodies ohne umschliessendes Element beim Antwortfenster still
+  // verwirft (Beobachtung 2026-07-09: Fenster offen, Body leer, Status Erfolg).
+  return `<div>${escapeHtml(text).replace(/\n/g, '<br>')}</div>`;
 }
 
 /** Liest die aktuelle Mail defensiv (Lesemodus). Body via getAsync(Text). */
@@ -270,10 +273,27 @@ async function onCreateDraft(): Promise<void> {
   gate.approve(approver, finalText, detectedSurface);
   const record = await gate.insert(insertIntoOutlook, finalText);
 
+  // Plattform-Sicherheitsnetz: Entwurf zusaetzlich in die Zwischenablage.
+  // Hintergrund: New Outlook meldete beim Befuellen des Antwortfensters teils
+  // "Erfolg", liess den Body aber leer (2026-07-09). Mit Strg+V ist der Entwurf
+  // dann trotzdem sofort einfuegbar. Best-effort, blockiert/faellt nie.
+  let clipboardOk = false;
+  try {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(finalText);
+      clipboardOk = true;
+    }
+  } catch {
+    /* Zwischenablage nicht verfuegbar -- Hinweis bleibt allgemein */
+  }
+
   renderAuditLog();
   setDraftHint(
     'KI-generiert — der Entwurf wurde ins Outlook-Antwortfenster eingefuegt. ' +
-      'Bitte dort pruefen und selbst senden (kein automatischer Versand).'
+      'Bitte dort pruefen und selbst senden (kein automatischer Versand).' +
+      (clipboardOk
+        ? ' Falls das Antwortfenster leer sein sollte: Der Entwurf liegt zusaetzlich in der Zwischenablage (Strg+V).'
+        : '')
   );
   setStatus(
     `KI-Entwurf im Outlook-Antwortfenster geoeffnet (protokolliert: ${record.approver}). ` +

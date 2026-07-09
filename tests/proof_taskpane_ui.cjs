@@ -456,8 +456,9 @@ async function main() {
   // Signatur landet im DIREKT geoeffneten Antwortfenster (kein Editor mehr).
   assert(/Max Mustermann/.test(captured.replyHtml) && /Mit freundlichen Gruessen/.test(captured.replyHtml),
     'N4 Signatur im geoeffneten Antwortfenster enthalten');
-  assert(captured.replyHtml.trimEnd().endsWith('Max Mustermann'),
-    'N5 Antwort endet mit der Signatur');
+  // Seit 2026-07-09 ist der Body in <div>...</div> gewrappt (New-Outlook-Fix).
+  assert(/Max Mustermann<\/div>\s*$/.test(captured.replyHtml.trimEnd()),
+    'N5 Antwort endet mit der Signatur (im div-Wrapper)');
   await click('btnResetSignature');
   captured.replyHtml = undefined;
   await click('btnCreateDraft');

@@ -253,8 +253,18 @@ function buildOffice({ surface = 'reply', isSetSupported = true } = {}) {
     },
   };
   if (surface === 'reply') {
-    item.displayReplyForm = (html) => {
-      captured.replyHtml = html;
+    // Seit 2026-07-09: ReplyFormData-OBJEKT ({ htmlBody }) statt String-Form.
+    const extractHtml = (formData) =>
+      formData && typeof formData === 'object' ? formData.htmlBody : formData;
+    item.displayReplyForm = (formData) => {
+      captured.replyHtml = extractHtml(formData);
+      captured.replyViaAsync = false;
+    };
+    // Async-Variante (Mailbox 1.9, mit Erfolg-/Fehler-Callback) -- bevorzugter Pfad.
+    item.displayReplyFormAsync = (formData, cb) => {
+      captured.replyHtml = extractHtml(formData);
+      captured.replyViaAsync = true;
+      cb({ status: 'succeeded' });
     };
   }
   // compose: KEIN displayReplyForm -> detectSurface() => 'compose'
@@ -340,6 +350,8 @@ async function main() {
   // Direkt-Flow: das Antwortfenster oeffnet SOFORT (kein Vorschau-Panel).
   assert(typeof captured.replyHtml === 'string' && captured.replyHtml.includes('Variante eins'),
     'B4 Entwurf oeffnet direkt via displayReplyForm (einziger Schreibpfad)');
+  assert(captured.replyViaAsync === true,
+    'B4b bevorzugt displayReplyFormAsync (Mailbox 1.9, Fehler-Callback) mit { htmlBody }');
   // KI-Kennzeichnung bleibt sichtbar (Hinweiszeile, keine Vorschau-Badge mehr).
   assert(/KI-generiert/.test(getEl('draftHint').textContent), 'B5 sichtbarer KI-Hinweis (EU AI Act)');
   // Freigabe protokolliert (wer/wann, hash-only).
@@ -392,9 +404,16 @@ async function main() {
   assert(getEl('status').textContent === 'FAKE_GRAPH_JSON', 'I1 Graph-Test-Ergebnis in Statuszeile');
 
   // ===================================================================== //
-  console.log('\n[J] Requirement-Warnung bei fehlender Mailbox-1.1-Unterstuetzung');
+  console.log('\n[J] Requirement-Warnung + Sync-Fallback bei fehlender Mailbox-1.9-Unterstuetzung');
   await loadTaskpane({ surface: 'reply', isSetSupported: false });
   assert(getEl('requirementWarning').style.display === 'block', 'J1 Warnung eingeblendet wenn 1.1 nicht unterstuetzt');
+  // Floor-Fallback: ohne Mailbox 1.9 nutzt der Direkt-Flow das synchrone
+  // displayReplyForm({ htmlBody }) -- Entwurf oeffnet trotzdem.
+  captured.replyHtml = undefined;
+  await click('btnCreateDraft');
+  assert(typeof captured.replyHtml === 'string' && captured.replyHtml.includes('Variante eins'),
+    'J2 Sync-Fallback displayReplyForm({htmlBody}) unter Mailbox <1.9');
+  assert(captured.replyViaAsync === false, 'J3 unter 1.9 wird NICHT die Async-Variante genutzt');
 
   // ===================================================================== //
   console.log('\n[K] Verfassen-Surface: Direkt-Flow schreibt via body.setAsync statt displayReplyForm');

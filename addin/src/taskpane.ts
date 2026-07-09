@@ -148,7 +148,11 @@ function detectSurface(): InsertSurface {
 async function insertIntoOutlook(text: string): Promise<void> {
   const html = plainTextToHtml(text);
   const item = Office.context.mailbox.item as unknown as {
-    displayReplyForm?: (html: string) => void;
+    displayReplyForm?: (formData: unknown) => void;
+    displayReplyFormAsync?: (
+      formData: unknown,
+      cb: (r: Office.AsyncResult<void>) => void
+    ) => void;
     body?: {
       setAsync: (
         data: string,
@@ -159,7 +163,26 @@ async function insertIntoOutlook(text: string): Promise<void> {
   };
 
   if (detectedSurface === 'reply' && typeof item.displayReplyForm === 'function') {
-    item.displayReplyForm(html);
+    // ReplyFormData-OBJEKT ({ htmlBody }) statt nackter String-Form: die
+    // String-Form liess in New Outlook das Antwortfenster teils LEER
+    // (empirisch 2026-07-09; Fenster oeffnete, Body blieb unbefuellt).
+    const formData = { htmlBody: html };
+    // Bevorzugt die Async-Variante (Mailbox 1.9): liefert einen Fehler-Callback,
+    // damit ein fehlgeschlagenes Befuellen NICHT mehr still untergeht
+    // (Compliance-Auflage #7). Floor bleibt 1.1 (sync-Fallback darunter).
+    if (
+      typeof item.displayReplyFormAsync === 'function' &&
+      Office.context.requirements.isSetSupported('Mailbox', '1.9')
+    ) {
+      await new Promise<void>((resolve, reject) => {
+        item.displayReplyFormAsync!(formData, (r) => {
+          if (r.status === Office.AsyncResultStatus.Succeeded) resolve();
+          else reject(new Error(r.error?.message ?? 'displayReplyFormAsync fehlgeschlagen'));
+        });
+      });
+      return;
+    }
+    item.displayReplyForm(formData);
     return;
   }
   if (item.body && typeof item.body.setAsync === 'function') {

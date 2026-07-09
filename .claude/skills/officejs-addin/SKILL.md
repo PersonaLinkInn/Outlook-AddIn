@@ -22,9 +22,16 @@ item.body.getAsync(Office.CoercionType.Text, (r) => { const body = r.value; /* -
 
 ## Antwort einfügen (nach 4-Augen-Freigabe!)
 ```js
-// Variante A: Antwortformular vorbefüllen
-item.displayReplyForm(freigegebenerEntwurfHtml);
-// Variante B: in bestehende Antwort schreiben
+// Variante A: Antwortformular vorbefüllen — IMMER als ReplyFormData-OBJEKT!
+// Die nackte String-Form liess in New Outlook das Fenster teils LEER (2026-07-09).
+// Bevorzugt Async (Mailbox 1.9): Fehler-Callback statt stillem Versagen.
+const formData = { htmlBody: freigegebenerEntwurfHtml };
+if (Office.context.requirements.isSetSupported('Mailbox', '1.9')) {
+  item.displayReplyFormAsync(formData, (r) => { /* r.status pruefen */ });
+} else {
+  item.displayReplyForm(formData);      // Floor 1.1
+}
+// Variante B: in bestehende Antwort schreiben (Verfassen-Surface)
 item.body.setAsync(text, { coercionType: Office.CoercionType.Html }, cb);
 ```
 **Nie** ohne den menschlichen Freigabeschritt senden (siehe Skill `vier-augen-review`).

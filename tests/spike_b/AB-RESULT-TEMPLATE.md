@@ -11,7 +11,7 @@
 | Feld | Wert |
 |---|---|
 | Datum | `<JJJJ-MM-TT>` |
-| Prompt-Version | gehärtet, `engine/draft.py`, `GUARDRAILS`-Konstante (2026-06-30) |
+| Prompt-Version | gehärtet, `engine/draft.py`, `GUARDRAILS` = **VIER Regeln** (2026-07-15: Regel 1 „keine Zeitangabe ausserhalb der KB, Kundendauer nicht bestätigen" + Regel 3 „keine festeren Zusagen als die KB / Hedging verbatim" — nach Hard-Gate-Befund 3/10 am 2026-07-01-Lauf). Zusätzlich immer der Stilblock (`_stil_block`). |
 | Baseline-Modell | `<ANTHROPIC_MODEL, z. B. claude-sonnet-4-6>` |
 | EU-Modell | Mistral-Large-3 (Azure AI Foundry, DataZone, Germany West Central) |
 | Anzahl Mails | `<10–15>` |

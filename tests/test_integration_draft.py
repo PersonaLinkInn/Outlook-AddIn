@@ -35,7 +35,7 @@ def test_gate_draft_grounded_mocked(test_mails, monkeypatch):
         captured["system"] = system
         assert "WISSENSBASIS" in system
         assert "01234 567890" in system            # KB-Telefon gegroundet
-        assert "DREI VERBINDLICHE REGELN" in system
+        assert "VIER VERBINDLICHE REGELN" in system
         # realistischer, gegroundeter Prototyp-Entwurf
         return json.dumps({
             "kategorie": "erstanfrage",

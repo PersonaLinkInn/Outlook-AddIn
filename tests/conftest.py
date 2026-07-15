@@ -105,7 +105,7 @@ def kb_sample_text(kb_sample_path):
 def fake_llm_reply(cfg, system, user_msg, max_tokens=1200, timeout=90):
     """Schema-treue reply-Antwort; verifiziert zugleich Grounding + Guardrails."""
     assert "WISSENSBASIS" in system
-    assert "DREI VERBINDLICHE REGELN" in system
+    assert "VIER VERBINDLICHE REGELN" in system
     return json.dumps({
         "kategorie": "erstanfrage",
         "dringlichkeit": "normal",

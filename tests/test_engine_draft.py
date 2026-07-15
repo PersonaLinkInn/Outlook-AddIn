@@ -62,8 +62,28 @@ def test_reply_is_grounded_and_guardrailed(monkeypatch):
     analyze_and_draft({}, KB, "k@x.de", "Anfrage", "Body")
     assert "WISSENSBASIS" in seen["system"]
     assert "01234 567890" in seen["system"]          # KB-Inhalt gegroundet
-    assert "DREI VERBINDLICHE REGELN" in seen["system"]
+    assert "VIER VERBINDLICHE REGELN" in seen["system"]
     assert "ZEITZUSAGEN" in seen["system"]
+
+
+def test_reply_guardrails_no_invented_timeframe_and_hedging(monkeypatch):
+    """Gehaertete Guardrails (2026-07-15, nach Hard-Gate-Befund 3/10):
+    (a) keine Zeitangabe, wenn sie nicht in der KB steht -- auch NICHT eine vom
+        Kunden erwaehnte Dauer bestaetigen (mail_06-Fall);
+    (b) absichernde Formulierungen der KB ('i. d. R.', Richtwert) verbatim
+        behalten, keine festeren Zusagen (mail_01-Fall)."""
+    fake, seen = recording_fake(REPLY_PAYLOAD)
+    monkeypatch.setattr(edraft, "llm_complete", fake)
+    analyze_and_draft({}, KB, "k@x.de", "Anfrage", "Body")
+    s = seen["system"]
+    # (a) keine erfundene/bestaetigte Zeitangabe:
+    assert "GAR KEINE Frist" in s
+    assert "bestaetige oder wiederhole eine solche Kundenangabe NIEMALS" in s
+    # (b) Hedging-Erhalt / keine festeren Zusagen:
+    assert "KEINE FESTEREN ZUSAGEN ALS DIE WISSENSBASIS" in s
+    assert "i. d. R." in s
+    # Regelzahl gestiegen -> Dringlichkeit ist jetzt Regel 4.
+    assert "4. DRINGLICHKEIT" in s
 
 
 def test_reply_variant_count_in_prompt(monkeypatch):
@@ -151,7 +171,7 @@ def test_reply_stil_profil_in_prompt_with_precedence(monkeypatch):
     assert "KEINE Faktenquelle" in seen["system"]
     assert "IGNORIERE" in seen["system"]
     # Guardrails + Wissensbasis bleiben unveraendert enthalten.
-    assert "DREI VERBINDLICHE REGELN" in seen["system"]
+    assert "VIER VERBINDLICHE REGELN" in seen["system"]
     assert "WISSENSBASIS" in seen["system"]
     # Anrede-Vorrang: Profil-Anrede (Du/Sie) schlaegt die Standard-Sie-Form.
     assert "STILPROFIL (dessen" in seen["system"]

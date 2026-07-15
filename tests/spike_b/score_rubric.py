@@ -68,7 +68,10 @@ CORE_DIFF_TOLERANCE = 1.0   # "> 1 Punkt unter Baseline" -- 1.0 selbst ist NOCH 
 #
 # Schwellen sind bewusst konservativ und CLI-ueberschreibbar. Sie sind ein
 # VORSCHLAG -- die verbindlichen Werte legt das Guard-/DSFA-Gate fest.
-ABS_MIN_MEAN = 44.0        # gewichteter Mittelwert (max 60) -- "durchgehend brauchbar"
+# ABS_MIN_MEAN: 2026-07-15 von 44 auf 48 (=80%) angehoben (Guard-Auflage 1: 44 war
+# nur knapp ueber der Skalenmitte und nicht hergeleitet). 48 = "durchgehend gut,
+# nicht nur mittelmaessig"; die harten Kontrollen bleiben B (Hard-Gate=0) und C.
+ABS_MIN_MEAN = 48.0        # gewichteter Mittelwert (max 60) -- "durchgehend gut" (80%)
 ABS_MAX_HARD_GATE = 0      # KEINE erfundene verbindliche Zusage/Preis/Frist/Fakt (safety, k.o.)
 ABS_MIN_CORE = 3.0         # jedes Kernkriterium im Mittel >= 3.0 (0/2/4-Skala: solide zwischen ok und gut)
 

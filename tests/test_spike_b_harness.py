@@ -200,7 +200,7 @@ def test_absolute_on_documented_pre_hardening_run_fails_for_the_right_reason(sco
     scored = json.loads(fixture.read_text(encoding="utf-8"))
     d = score_rubric.compute_absolute_decision(scored)
     assert d["challenger"]["avg_total"] == pytest.approx(54.0, abs=0.05)
-    assert d["condA_mittelwert_ok"] is True          # 54.0 >= 44 -> Qualitaet ok
+    assert d["condA_mittelwert_ok"] is True          # 54.0 >= 48 -> Qualitaet ok
     assert d["condB_hard_gate_ok"] is False          # 1 Hard-Gate -> Safety-Stopp
     assert d["eu_absolut_ok"] is False
 

@@ -240,3 +240,24 @@ Genau diese Trennung ist der Zweck. Tests: `tests/test_spike_b_harness.py` (7 ne
 **Was der Mensch weiterhin tun muss (unverändert, DSFA-Nachweis):** einen frischen A/B-Lauf auf dem
 aktuellen Prompt scoren (`python tests/spike_b/score_rubric.py`, Rubrik 7 Kriterien) — nur schlanker, weil
 der Anthropic-Vergleich entfällt und das Stil-Kriterium nicht mehr das Zünglein an der Waage ist.
+
+---
+
+## Guard-Votum zum Absolut-Gate (2026-07-15, `security-compliance-guard`, read-only)
+
+**Verdikt: RATIFIZIERBAR MIT AUFLAGEN.** Der Guard hat eigenständig nachgerechnet (Zahlen 59,6/60,
+0/10, Kern 4,0 sind mit `scored_ab_results_1784119571.json` arithmetisch konsistent; der Lauf ist echt —
+Latenzen 40–72 s, echte Mistral-Texte, kein Mock; die beiden Hard-Gate-Fallen mail_09/mail_10 werden
+korrekt verweigert → 0/10 ist belegt, nicht durchgewunken). Reframing-Logik und das k.o.-Hard-Gate sind
+richtig. **Auflagen vor verbindlicher Ratifizierung:**
+
+1. **Schwelle `ABS_MIN_MEAN`** war mit 44 zu lasch/nicht hergeleitet → **auf 48 (=80%) angehoben**
+   (`score_rubric.py`), als bewusste Pilot-Setzung dokumentiert. ✅ umgesetzt.
+2. **Methodik nachbessern (offen, Prozess):** aktuell **n=1 Bewerter, unverblindet, ohne `judge_notes`** —
+   die Bezeichnung „4-Augen" ist bei einem Bewerter ein Fehletikett. Für die Ratifizierung nötig:
+   **zweiter unabhängiger Bewerter ODER Blind-Scoring mit Distraktoren**, und **`judge_notes` je Mail**
+   (Nachvollziehbarkeit). Der Grounding-Sprung 2→4 auf KB-fernen Mails ist zu dokumentieren.
+3. **Vor Skalierung (L2/Hintergrund D/E):** Stichprobe erweitern (mehr Mails/Domänen; anonymisierte
+   Echt-Mails ergänzen). n=10 synthetisch, eine Domäne/KB trägt nur den **interaktiven** Pilot A–C.
+4. **Klarstellung (korrekt):** Die Gate-Ratifizierung hebt **weder** die „nur synthetisch"-Sperre **noch**
+   die Datenresidenz-Riegel auf — diese fallen separat (realer Provider-Switch + finalisierte DSFA).

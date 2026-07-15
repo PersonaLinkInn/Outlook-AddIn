@@ -45,7 +45,7 @@ def fake_llm_draft_reply(cfg, system, user_msg, max_tokens=1200, timeout=90):
     # Beweist Grounding: das Wissensbasis-Telefon steht im System-Prompt.
     assert "WISSENSBASIS" in system, "Wissensbasis nicht im reply-Prompt"
     assert "01234 567890" in system, "KB-Inhalt (Telefon) nicht gegroundet"
-    assert "DREI VERBINDLICHE REGELN" in system, "Guardrails fehlen im Prompt"
+    assert "VIER VERBINDLICHE REGELN" in system, "Guardrails fehlen im Prompt"
     return json.dumps({
         "kategorie": "erstanfrage",
         "dringlichkeit": "normal",

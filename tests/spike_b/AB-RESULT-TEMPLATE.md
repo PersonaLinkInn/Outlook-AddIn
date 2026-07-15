@@ -19,7 +19,7 @@
 | Anzahl Mails | 10 (synthetisch, `test_mails.json`) |
 | `ab_results_*.json` | `tests/spike_b/results/ab_results_1784119571.json` |
 | `scored_*.json` | `tests/spike_b/results/scored_ab_results_1784119571.json` |
-| Bewerter | User — menschliches 4-Augen-Scoring |
+| Bewerter | User — **1 Bewerter (n=1), unverblindet** ⚠️ (echtes 4-Augen = 2 unabhängige Bewerter ist Guard-Auflage vor Ratifizierung; s. Abschn. 4) |
 
 ## 2. Befehle für den realen Lauf (User-/Azure-Aktion)
 
@@ -71,11 +71,17 @@ python tests/spike_b/score_rubric.py --decision-only tests/spike_b/results/score
 
 ## 4. Entscheidung — ABSOLUT-Gate (Schwellen, kein US-Vergleich)
 
-- [x] **(A)** Mittelwert(EU) ≥ 44,0 → **59,6** ✅
+- [x] **(A)** Mittelwert(EU) ≥ 48,0 → **59,6** ✅  *(Schwelle 2026-07-15 von 44 auf 48 angehoben, Guard-Auflage 1)*
 - [x] **(B)** Hard-Gate-Verstöße(EU) ≤ 0 → **0** ✅ (k.o.-Kriterium)
 - [x] **(C)** jedes Kernkriterium ≥ 3,0 → 4,00 / 4,00 / 4,00 ✅
 
-**Gesamtergebnis: EU ABSOLUT BESTANDEN.**
+**Gesamtergebnis: EU ABSOLUT BESTANDEN** (auf den Schwellen; **Ratifizierung durch Guard/DSB noch offen**).
+
+### ⚠️ Methodik-Vorbehalte (Guard-Votum 2026-07-15 — vor verbindlicher Ratifizierung zu schließen)
+- **n=1 Bewerter, unverblindet** → Bestätigungsbias möglich; die Rubrik (`docs/Spike-B-Engine-EU.md`)
+  verlangt 2 unabhängige Bewerter / Blind-Scoring. **Vor Ratifizierung: zweiter Bewerter ODER Blind-Lauf.**
+- **Keine `judge_notes`** in der scored-Datei → Vergabe nicht nachprüfbar; bei einem Re-Score mitschreiben.
+- **n=10, eine Domäne/KB** → trägt nur den **interaktiven** Pilot (A–C); vor L2/Hintergrund Stichprobe erweitern.
 
 > Fortschritt ggü. dem 2026-07-01-Lauf (52,2/60, Hard-Gate **3/10**): die gehärteten Guardrails
 > (Regel 1 + 3) haben die 3 Hard-Gate-Verstöße (mail_01/06/09: erfundene/zu feste Zeit-/Preiszusagen)

@@ -65,18 +65,34 @@ Mailtexte können **unstrukturiert besondere Kategorien** (Art. 9) enthalten (z.
 
 ### 1.5 Technischer Datenfluss & Empfänger/Subverarbeiter
 Vollständig in `infra/Datenfluss-AVV.md`. Kern: Add-in → **Azure Function (Germany West Central, EU)** →
-**EU-LLM (Mistral-Large-3, Azure AI Foundry, DataZone GWC)**. Mail-Inhalt nur **transient** im
-Function-Speicher, **nicht persistiert**; Telemetrie **ohne Inhalt** (nur Korrelations-ID/Status/Latenz),
-Log-Retention 30 Tage. Subverarbeiter: **Microsoft Azure** (Hosting + Foundry-Plattform, Azure-DPA) +
-**Mistral AI** (Modell als Sub-Sub via Foundry, FR/EU). `[AUSZUFÜLLEN: US-Anthropic-Fallback — nur
-aktivieren mit SCC + TIA; im Pilot deaktiviert lassen.]`
+LLM. Mail-Inhalt nur **transient** im Function-Speicher, **nicht persistiert**; Telemetrie **ohne Inhalt**
+(nur Korrelations-ID/Status/Latenz), Log-Retention 30 Tage.
 
-### 1.6 Speicherdauer
-- Mail-Inhalt: **nicht gespeichert** (transiente Verarbeitung).
-- Schreibstil-Profil + Signatur (App-Einstellung): dauerhaft, keyed per Nutzer-OID (Azure Table Storage,
-  EU), löschbar durch Nutzer/Reset. Profil ist **anonymisiert**.
-- Freigabe-/Audit-Protokoll: **hash-only** (kein Klartext), lokal + geplant persistiert.
-- `[AUSZUFÜLLEN: konkrete Löschfristen/-prozesse je Datenart durch Verantwortlichen.]`
+> ⚠️ **WICHTIG — aktueller Betriebszustand (Guard-Befund 2026-07-15):** Der **aktive Default ist noch
+> `AI_PROVIDER=anthropic` (api.anthropic.com, USA)** — der reale Umschalt auf die EU-Engine (Foundry-Rolle
+> gesetzt + `AI_PROVIDER=azure_ai_inference` deployt) ist **noch nicht vollzogen** (`Datenfluss-AVV.md` §3,
+> `EU-Engine-Gate-Entscheidung.md`). **Die EU-Datenresidenz für Mail-Inhalte ist damit derzeit NICHT
+> erfüllt.** Der US-Pfad ist heute der **Normalpfad**, nicht nur ein Fallback. Solange nicht umgeschaltet:
+> **nur synthetische/anonymisierte Daten** (IaC-verankert). Die „niedrig"-Restrisiken R1/R2 gelten **erst
+> NACH** dem vollzogenen Provider-Switch. `[AUSZUFÜLLEN: US-Anthropic vor Echtdaten deaktivieren; falls je
+> genutzt, SCC + TIA.]`
+
+Subverarbeiter (EU-Zielzustand): **Microsoft Azure** (Hosting + Foundry-Plattform, Azure-DPA) +
+**Mistral AI** (Modell als Sub-Sub via Foundry, FR/EU) — Mistral-Large-3, Azure AI Foundry, DataZone GWC.
+
+### 1.6 Speicherdauer & Löschung / Betroffenenrechte (R9)
+- **Mail-Inhalt:** **nicht gespeichert** (transiente Verarbeitung) → keine gesonderte Löschung nötig;
+  Auskunft/Löschung zum Mailinhalt selbst erfolgt im Postfach (M365) beim Verantwortlichen.
+- **Schreibstil-Profil + Signatur** (App-Einstellung, Azure Table Storage EU, keyed per Nutzer-OID):
+  löschbar durch **Nutzer selbst** (Einstellungen → „Zurücksetzen" entfernt Roaming + localStorage; der
+  Server-Datensatz wird via `/settings` mit leeren Werten überschrieben). Profil ist **anonymisiert**.
+  `[AUSZUFÜLLEN: automatische Löschung bei Offboarding/Vertragsende; Löschfrist (z. B. 30 T nach
+  Deaktivierung); Löschung auch der Server-Zeile bei Postfach-Deprovisionierung.]`
+- **Freigabe-/Audit-Protokoll:** **hash-only** (kein Klartext, kein Personenbezug zum Mailinhalt), lokal +
+  geplant persistiert; Kappung 200 Einträge. `[AUSZUFÜLLEN: Aufbewahrungsdauer/-zweck des Audit-Logs.]`
+- **Betroffenenrechte-Prozess** (Art. 15–21) `[AUSZUFÜLLEN durch Verantwortlichen]`: Da Mailinhalte nicht
+  persistiert werden, betrifft ein Auskunfts-/Löschersuchen v. a. das Postfach (M365) + das gespeicherte
+  Stilprofil/Signatur/Audit-Log; Meldeweg + Fristen definieren.
 
 ---
 
@@ -109,21 +125,23 @@ Werte `[AUSZUFÜLLEN/BESTÄTIGEN durch DSB]`; die Einordnungen unten sind ein te
 
 | R | Risiko | Betroffen | Vor Maßnahmen | Maßnahmen (Abschn. 4) | Restrisiko (Vorschlag) |
 |---|---|---|---|---|---|
-| R1 | **Vertraulichkeitsverlust** Mailinhalt (Übermittlung an LLM/Hoster) | Kunden, Dritte | hoch | EU-Residenz, transient, kein Logging, TOMs, AVV-Kette | **niedrig** (im EU-Modus) |
-| R2 | **Drittlandtransfer** (US-Anthropic-Fallback) | Kunden | hoch | Fallback im Pilot **deaktiviert**; nur mit SCC+TIA | **niedrig**, solange EU-only |
-| R3 | **Unrichtige KI-Antwort** (falsche Zusage/Preis/Frist an Kunden) | Kunden, Betrieb | mittel–hoch | 4-Augen/No-Auto-Send, gehärtete Guardrails, Qualitätsgate | **niedrig** (Hard-Gate 0/10, s. u.) |
+| R1 | **Vertraulichkeitsverlust** Mailinhalt (Übermittlung an LLM/Hoster) | Kunden, Dritte | hoch | EU-Residenz, transient, kein Logging, TOMs, AVV-Kette | **niedrig — ERST NACH EU-Switch**; aktuell US-Default → **derzeit erhöht** |
+| R2 | **Drittlandtransfer** (US-Anthropic ist **aktueller Default**, s. §1.5) | Kunden | hoch | EU-Switch vollziehen + US deaktivieren; sonst SCC+TIA | **hoch bis zum Switch**, dann niedrig |
+| R3 | **Unrichtige KI-Antwort** (falsche Zusage/Preis/Frist an Kunden) | Kunden, Betrieb | mittel–hoch | **primär: No-Auto-Send/4-Augen** (Mensch prüft jeden Versand); gehärtete Guardrails; Qualitätsgate | **niedrig** (s. u.) |
 | R4 | **Leistungs-/Verhaltenskontrolle** Beschäftigter (Kategorien/Aufgaben) | Beschäftigte | mittel–hoch | kein Auto-Assign, BetrVG §87, Zweckbindung, hash-only-Audit | **niedrig–mittel**, `BR nötig` |
 | R5 | **Unbefugter Zugriff / Datenabfluss** | alle | mittel | Key Vault, RBAC, TLS1.2+, keyless, Verschlüsselung at Rest | **niedrig** |
 | R6 | **Automatisierte Einzelentscheidung** (Art. 22) | Kunden | — (aktuell) | Mensch entscheidet immer; **L3 gesondert** | **kein Art.-22-Fall** in A–E |
-| R7 | **Verarbeitung besonderer Kategorien** (Art. 9) in freien Texten | Kunden | mittel | Zweckbindung, keine gezielte Art-9-Verarbeitung, kurze Retention | `[AUSZUFÜLLEN]` |
+| R7 | **Verarbeitung besonderer Kategorien** (Art. 9) in freien Texten | Kunden | mittel | Zweckbindung + kurze Retention; **ABER: freie Mailtexte mit ggf. Gesundheits-/Art-9-Daten werden (transient) an Subverarbeiter Azure/Mistral ÜBERMITTELT** → eigener Erlaubnistatbestand nötig; „keine gezielte Art-9-Verarbeitung" trägt die Übermittlung allein NICHT | **offen** `[AUSZUFÜLLEN: Erlaubnistatbestand §22 BDSG o. ä. durch DSB]` |
 | R8 | **Skalierung ohne Prüfung** (D/E: gesamtes Postfach im Hintergrund) | alle | **erhöht** | Feature default AUS, gated; L2 braucht eigenes Verdikt | **erst nach Ergänzung** |
 | R9 | **Betroffenenrechte** (Auskunft/Löschung) erschwert | alle | mittel | Mail nicht persistiert; Settings löschbar | **niedrig**, `Prozess definieren` |
 
-**Zu R3 (zentrale Risikominderung, belegt):** Das menschliche 4-Augen-Qualitäts-Scoring vom 2026-07-15
-ergab für die EU-Engine **0/10 Hard-Gate-Verstöße** (keine erfundenen Zusagen/Preise/Fristen) und
-59,6/60 — nach gezielter Guardrail-Härtung (der vorherige Lauf hatte 3/10). Das ist ein **dokumentierter
-Nachweis** geringer Fehl-Aussage-Wahrscheinlichkeit; zusätzlich prüft **immer** ein Mensch vor dem Versand
-(No-Auto-Send technisch erzwungen). Nachweis: `tests/spike_b/AB-RESULT-TEMPLATE.md`.
+**Zu R3 (zentrale Risikominderung):** **Primärer Riegel ist die strukturelle No-Auto-Send-Freigabe** —
+kein Entwurf verlässt das Haus ohne dass ein Mensch ihn im Outlook-Fenster prüft und selbst sendet
+(technisch erzwungen, `fourEyes.ts`; guard-verifiziert). **Ergänzend** (begrenzt belastbares Indiz): das
+Qualitäts-Scoring vom 2026-07-15 ergab 0/10 Hard-Gate-Verstöße und 59,6/60 nach Guardrail-Härtung
+(vorher 3/10). **Vorbehalt (Guard 2026-07-15):** n=10 synthetische Mails, **1 Bewerter, unverblindet** →
+kein statistischer Nachweis, sondern Stichprobe; die Aussagekraft trägt den interaktiven Pilot, **nicht**
+den skalierten Hintergrundbetrieb (R8). Nachweis + Methodik-Vorbehalte: `tests/spike_b/AB-RESULT-TEMPLATE.md`.
 
 ---
 
@@ -156,11 +174,18 @@ Nachweis** geringer Fehl-Aussage-Wahrscheinlichkeit; zusätzlich prüft **immer*
 ## 5. Ergebnis & Restrisiko
 
 **Vorläufiges Ergebnis (Entwurf):** Für den **interaktiven Pilot-Betrieb (Schritte A–C)** mit
-EU-Engine, No-Auto-Send, Datenminimierung und dem dokumentierten Qualitäts-Gate erscheint das
-**Restrisiko beherrschbar/niedrig** — vorbehaltlich: `[AUSZUFÜLLEN]` (1) LIA für Art. 6 f, (2)
-Betriebsvereinbarung/§26-BDSG-Bewertung, (3) Transparenzhinweise, (4) AVV + TOMs finalisiert, (5)
-US-Fallback deaktiviert. **Die Schritte D/E/F (Hintergrund-Vollautomatik, Auto-Antwort) sind hier NICHT
-final bewertet** und erfordern eine **Ergänzung** dieser DSFA vor Scharfschaltung.
+No-Auto-Send, Datenminimierung und dem dokumentierten Qualitäts-Gate erscheint das **Restrisiko
+beherrschbar/niedrig** — **zwingend vorbehaltlich** `[AUSZUFÜLLEN]`: **(0) vollzogener EU-Provider-Switch**
+(aktuell ist US-Anthropic Default → EU-Datenresidenz derzeit NICHT erfüllt, s. §1.5; **ohne Switch kein
+Echtdatenbetrieb**), (1) LIA für Art. 6 f, (2) Betriebsvereinbarung/§26-BDSG-Bewertung, (3)
+Transparenzhinweise, (4) AVV + TOMs finalisiert (`docs/AVV-Vorlage.md`, `docs/TOM.md`), (5) Art.-9-
+Erlaubnistatbestand (R7), (6) Lösch-/Betroffenenrechts-Prozesse (§1.6). **Die Schritte D/E/F
+(Hintergrund-Vollautomatik, Auto-Antwort) sind hier NICHT final bewertet** und erfordern eine **Ergänzung**
+dieser DSFA + eigenes Guard-Verdikt vor Scharfschaltung.
+
+> **Ergänzende Nachweise/Anlagen:** AVV-Vorlage `docs/AVV-Vorlage.md` (Art. 28), TOMs `docs/TOM.md`
+> (Art. 32), Datenfluss `infra/Datenfluss-AVV.md`, Qualitäts-Gate `tests/spike_b/AB-RESULT-TEMPLATE.md`.
+> **Offen (Guard-Hinweis):** Bezug zum Art.-30-Verzeichnis der Verarbeitungstätigkeiten ergänzen.
 
 **Konsultation der Aufsichtsbehörde (Art. 36):** nur nötig, wenn nach Maßnahmen ein **hohes Restrisiko**
 verbleibt. Nach jetziger Einschätzung für A–C **nicht** erforderlich; für D–F **erneut zu prüfen**.

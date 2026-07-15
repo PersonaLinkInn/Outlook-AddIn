@@ -40,7 +40,7 @@ Reihenfolge-Empfehlung: **T1/E1 → E2/E4 → T2 → T8 (Pilot-Deploy)**; T9/T10
 | # | Punkt | Quelle |
 |---|---|---|
 | E1 | **Menschliches A/B-Scoring** (= T1): Scores dürfen NICHT KI-generiert sein (Vier-Augen). | SESSION-HANDOFF |
-| E2 | **DSFA/DPIA abschließen** + Rechtsgrundlage Art. 6 / §26 BDSG — Pflicht vor Server-Auto-Kategorisierung und vor Pilot mit echten Mails. Ein Start ist bisher NIRGENDS dokumentiert. | Projektplan §6, ServerSide-Status §1 |
+| E2 | **DSFA/DPIA abschließen** + Rechtsgrundlage Art. 6 / §26 BDSG — Pflicht vor Server-Auto-Kategorisierung und vor Pilot mit echten Mails. **ENTWURF vorhanden: `docs/DSFA-Entwurf.md`** (Art.-35-Struktur, an der Architektur verankert; interaktiv A–C vs. Hintergrund D–F getrennt bewertet). **Offen (Mensch/DSB/Justiziar):** LIA (Art. 6 f), §26-BDSG-/BetrVG-Bewertung, Transparenzhinweise, AVV+TOMs finalisieren, Zeichnung; für D/E/F eigene DSFA-Ergänzung. | Projektplan §6, DSFA-Entwurf |
 | E3 | **AVV-Kette dokumentieren:** Azure/Mistral-Foundry-EU-Zusicherung; Anthropic-Fallback hat AVV-Status „OFFEN — SCC+TIA nötig", solange er schaltbar bleibt. | Datenfluss-AVV §2 |
 | E4 | **Admin-Consent Application-Scopes** für Server-Auto-Kategorisierung (Mail.Read, Mail.ReadWrite, MailboxSettings.ReadWrite) + Application Access Policy auf Pilot-Postfächer. | Subscription-Runbook §2/§4 |
 | E5 | **Admin-Consent `GroupMember.Read.All`** für Planner-Zuweisung. | Aufgaben-Zuweisung |

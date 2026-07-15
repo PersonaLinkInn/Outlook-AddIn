@@ -29,3 +29,9 @@ azure-keyvault-secrets>=4.8  # SecretClient (LLM-Key aus Key Vault)
 # Webhook -> Storage-Queue -> notifications_worker (function_app.py). Wird NUR
 # initialisiert, wenn NOTIFICATIONS_PROCESSING_ENABLED=true in Azure gesetzt ist.
 azure-storage-queue>=12.9    # QueueClient + TextBase64EncodePolicy
+
+# --- Settings-Store /settings (L2: Schreibstil/Signatur) -- lazy import ---
+# Server-seitige Ablage der EIGENEN Schreibstil-Einstellungen des Nutzers
+# (backend/settings_store.py). Nur in Azure initialisiert (WEBSITE_SITE_NAME);
+# lokal/Tests laeuft der In-Memory-Fake -> dieses Paket wird dort nie importiert.
+azure-data-tables>=12.5      # TableServiceClient (Stilprofil + Signatur, EU-resident)

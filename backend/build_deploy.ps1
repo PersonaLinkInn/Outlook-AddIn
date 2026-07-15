@@ -24,7 +24,7 @@
     local.settings.json    (FUNCTIONS_WORKER_RUNTIME=python, KEINE Secrets;
                             nur lokale Sprach-Erkennung -> kein "--python";
                             per .funcignore vom Upload ausgeschlossen)
-    backend/  __init__.py app.py auth.py config.py errors.py knowledge.py schemas.py notifications.py graph_client.py queue_client.py
+    backend/  __init__.py app.py auth.py config.py errors.py knowledge.py schemas.py notifications.py graph_client.py queue_client.py settings_store.py
     engine/   __init__.py draft.py summary.py categorize.py tasks.py llm.py rag.py _util.py
 
 .NOTES
@@ -86,7 +86,7 @@ Write-Host "[build_deploy] wissensbasis.txt (Muster-KB) -> Staging-Root  [PILOT:
 # 3) backend/-Paket als Unterordner (NUR die Paket-Module -- explizit, deterministisch).
 #    function_app.py liegt bewusst NUR im Root, NICHT im Paket. tests/, build_deploy.ps1,
 #    README, local.settings, __pycache__ etc. gehoeren NICHT ins Deploy.
-$pkgModules = @("__init__.py","app.py","auth.py","config.py","errors.py","knowledge.py","schemas.py","notifications.py","graph_client.py","queue_client.py")
+$pkgModules = @("__init__.py","app.py","auth.py","config.py","errors.py","knowledge.py","schemas.py","notifications.py","graph_client.py","queue_client.py","settings_store.py")
 foreach ($m in $pkgModules) {
     $src = Join-Path $BackendDir $m
     if (-not (Test-Path $src)) { throw "Backend-Modul fehlt: $src" }

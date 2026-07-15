@@ -145,6 +145,23 @@ export interface StyleProfileResponse {
   analysierte: number;
 }
 
+// --- /settings (L2-Grundlage: best-effort Server-Sync der Nutzer-Einstellungen) ---
+// Spiegel von backend/schemas.py StyleSettingsRequest/StyleSettingsResponse.
+// Wenn der Nutzer sein Schreibstil-Profil oder seine Signatur speichert (Roaming/
+// localStorage bleibt die PRIMAERE Quelle), wird beides ZUSAETZLICH an das Backend
+// gespiegelt, damit der Server es kennt. Der Sync ist rein additiv, offline-tolerant
+// und darf die UI NIE blockieren. Feldnamen sind verbindlich EXAKT `stil_profil`/
+// `signatur`; BEIDE Felder werden immer mitgesendet (ggf. leer).
+export interface StyleSettingsRequest {
+  stil_profil: string;
+  signatur: string;
+}
+
+export interface StyleSettingsResponse {
+  stil_profil: string;
+  signatur: string;
+}
+
 /** Testbarkeit: erlaubt Injektion von fetch und der Token-Beschaffung in Proofs. */
 export interface BackendDeps {
   fetchImpl?: typeof fetch;
@@ -231,22 +248,25 @@ export function warmupBackend(deps: BackendDeps = {}): void {
 }
 
 /**
- * Generischer POST-Call. Setzt den Authorization-Header NUR im konfigurierten Pfad.
- * Transienter Retry (Netzwerk/5xx) via fetchWithRetry (Cold-Start-Absicherung).
- * Wirft `BackendError` bei nicht-2xx (mit strukturierter Backend-Fehlermeldung, falls vorhanden).
+ * Generischer JSON-Call (GET/POST/PUT). Setzt den Authorization-Header NUR im
+ * konfigurierten Pfad. Transienter Retry (Netzwerk/5xx) via fetchWithRetry
+ * (Cold-Start-Absicherung). Wirft `BackendError` bei nicht-2xx (mit strukturierter
+ * Backend-Fehlermeldung, falls vorhanden). `body === undefined` -> Request OHNE Body
+ * (z. B. GET); dann wird auch kein Content-Type gesetzt.
  */
-async function postJson<TReq, TRes>(
+async function requestJson<TReq, TRes>(
+  method: 'GET' | 'POST' | 'PUT',
   path: string,
-  body: TReq,
+  body: TReq | undefined,
   deps: BackendDeps = {}
 ): Promise<TRes> {
   const fetchImpl = deps.fetchImpl ?? fetch;
   const baseUrl = deps.baseUrl ?? BACKEND_BASE_URL;
   const configured = (deps.backendConfigured ?? isBackendAppConfigured)();
 
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-  };
+  const hasBody = body !== undefined;
+  const headers: Record<string, string> = {};
+  if (hasBody) headers['Content-Type'] = 'application/json';
 
   if (configured) {
     // Scharfer Pfad: Token holen und als Bearer senden. Token wird NICHT geloggt.
@@ -269,12 +289,15 @@ async function postJson<TReq, TRes>(
   }
   // Dev-Pfad (nicht konfiguriert): KEIN Authorization-Header -> Backend mit AUTH_DISABLED=true.
 
+  const init: RequestInit = { method, headers };
+  if (hasBody) init.body = JSON.stringify(body);
+
   let res: Response;
   try {
     res = await fetchWithRetry(
       fetchImpl,
       `${baseUrl}${path}`,
-      { method: 'POST', headers, body: JSON.stringify(body) },
+      init,
       deps.retryDelaysMs ?? DEFAULT_RETRY_DELAYS_MS
     );
   } catch (e) {
@@ -300,6 +323,18 @@ async function postJson<TReq, TRes>(
   }
 
   return (await res.json()) as TRes;
+}
+
+/**
+ * Generischer POST-Call (Duennschicht ueber requestJson). Signatur/Verhalten
+ * unveraendert -> alle bestehenden Aufrufer (/draft, /summary, …) bleiben gueltig.
+ */
+async function postJson<TReq, TRes>(
+  path: string,
+  body: TReq,
+  deps: BackendDeps = {}
+): Promise<TRes> {
+  return requestJson<TReq, TRes>('POST', path, body, deps);
 }
 
 export function callDraft(req: DraftRequest, deps?: BackendDeps): Promise<DraftResponse> {
@@ -337,6 +372,28 @@ export function callStyleProfile(
   deps?: BackendDeps
 ): Promise<StyleProfileResponse> {
   return postJson<StyleProfileRequest, StyleProfileResponse>('/style-profile', req, deps);
+}
+
+/**
+ * Ruft `PUT /settings` (L2-Grundlage): spiegelt Schreibstil-Profil + Signatur best-effort
+ * an das Backend. BEIDE Felder werden immer mitgesendet (ggf. leer). Identischer Auth-Pfad
+ * wie /draft (Dev ohne Token / scharf mit Bearer). Der Aufrufer verwendet das fire-and-forget
+ * (der Server-Sync ist rein additiv und darf die UI nie blockieren) — die Funktion selbst
+ * lehnt bei Netzwerk-/HTTP-Fehlern ab wie die uebrigen Calls.
+ */
+export function callPutSettings(
+  req: StyleSettingsRequest,
+  deps?: BackendDeps
+): Promise<StyleSettingsResponse> {
+  return requestJson<StyleSettingsRequest, StyleSettingsResponse>('PUT', '/settings', req, deps);
+}
+
+/**
+ * Ruft `GET /settings` (optional): liest die server-gespiegelten Einstellungen. Kein Body.
+ * Roaming/localStorage bleibt die primaere Quelle -- dieser Call ist nur zusaetzlich verfuegbar.
+ */
+export function callGetSettings(deps?: BackendDeps): Promise<StyleSettingsResponse> {
+  return requestJson<undefined, StyleSettingsResponse>('GET', '/settings', undefined, deps);
 }
 
 export { BackendError };

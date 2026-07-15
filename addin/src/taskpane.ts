@@ -6,6 +6,7 @@ import {
   callSummary,
   callTasks,
   callStyleProfile,
+  callPutSettings,
   warmupBackend,
   type DraftResponse,
   type MailIn,
@@ -563,6 +564,27 @@ async function onGraphTest(): Promise<void> {
 }
 
 // --------------------------------------------------------------------------- //
+// Server-Sync der Einstellungen (L2-Grundlage) — best-effort, additiv
+// --------------------------------------------------------------------------- //
+/**
+ * Spiegelt die AKTUELLEN Einstellungen (Schreibstil-Profil + Signatur) best-effort an das
+ * Backend (PUT /settings), damit der Server sie kennt. Roaming/localStorage bleibt die
+ * PRIMAERE Quelle -- dieser Sync ist rein additiv: fire-and-forget, offline-tolerant,
+ * blockiert die UI NIE und wirft nie. Im Dev-Pfad (Backend nicht konfiguriert) macht der
+ * postJson/putJson-Pfad KEINEN echten Call. Es werden NUR die beiden Einstellungswerte
+ * gesendet (beide Felder immer, ggf. leer) -- keine Mail-Inhalte, keine Secrets.
+ */
+function syncSettingsToBackend(): void {
+  try {
+    void callPutSettings({ stil_profil: styleProfile, signatur: signature }).catch(() => {
+      /* best-effort: Fehler bewusst schlucken (UI/Invarianten bleiben unberuehrt) */
+    });
+  } catch {
+    /* synchroner Fehler (z. B. fetch nicht verfuegbar) -- ignorieren */
+  }
+}
+
+// --------------------------------------------------------------------------- //
 // Schreibstil-Einstellungen (Settings-Overlay) — 2026-07-07
 // --------------------------------------------------------------------------- //
 function reflectStyleStatus(): void {
@@ -582,6 +604,7 @@ function initStyleSettings(): void {
     styleProfile = normalizeStyleProfile(ta.value);
     ta.value = styleProfile;
     styleStore.persist(styleProfile);
+    syncSettingsToBackend(); // additiv: Server-Sync best-effort (Roaming bleibt primaer)
     reflectStyleStatus();
     setStatus(styleProfile
       ? 'Schreibstil-Profil gespeichert. Es wirkt ab der naechsten KI-Antwort.'
@@ -591,6 +614,7 @@ function initStyleSettings(): void {
     styleProfile = '';
     ta.value = '';
     styleStore.persist('');
+    syncSettingsToBackend(); // additiv: Server-Sync best-effort (Roaming bleibt primaer)
     reflectStyleStatus();
     setStatus('Schreibstil-Profil entfernt — Standard-Stil aktiv.');
   });
@@ -619,6 +643,7 @@ function initSignatureSettings(): void {
     signature = normalizeSignature(ta.value);
     ta.value = signature;
     signatureStore.persist(signature);
+    syncSettingsToBackend(); // additiv: Server-Sync best-effort (Roaming bleibt primaer)
     reflectSignatureStatus();
     setStatus(signature
       ? 'Signatur gespeichert. Sie wird ab dem naechsten KI-Entwurf angehaengt.'
@@ -628,6 +653,7 @@ function initSignatureSettings(): void {
     signature = '';
     ta.value = '';
     signatureStore.persist('');
+    syncSettingsToBackend(); // additiv: Server-Sync best-effort (Roaming bleibt primaer)
     reflectSignatureStatus();
     setStatus('Signatur entfernt — Entwuerfe enden ohne Signatur.');
   });

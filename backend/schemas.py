@@ -108,6 +108,20 @@ class StyleProfileRequest(BaseModel):
     sprache: str = "de"
 
 
+class StyleSettingsRequest(BaseModel):
+    """Server-seitige Ablage der EIGENEN Schreibstil-Einstellungen des Nutzers
+    (L2-Grundlage). Speichert AUSSCHLIESSLICH die App-Settings des angemeldeten
+    Nutzers -- anonymisiertes Stilprofil + eigene Signatur, kein Kunden-Mailinhalt.
+
+    Feldnamen sind VERTRAG mit dem Add-in (TS-Interface gleichen Namens).
+    Kappung passend zu engine.draft.STIL_PROFIL_MAX_CHARS (stil_profil) bzw. der
+    Signatur-Laenge im Add-in (signatur).
+    """
+    model_config = ConfigDict(extra="forbid")
+    stil_profil: str = Field(default="", max_length=6000)
+    signatur: str = Field(default="", max_length=1200)
+
+
 # --------------------------------------------------------------------------- #
 # Responses (spiegeln die Rueckgabe-Dicts der Engine-Funktionen)
 # --------------------------------------------------------------------------- #
@@ -165,6 +179,13 @@ class StyleProfileResponse(BaseModel):
     ki_generiert: bool = True
     stil_profil: str = ""                     # <= 4000 Zeichen (engine.style)
     analysierte: int = 0                      # Anzahl ausgewerteter Mail-Proben
+
+
+class StyleSettingsResponse(BaseModel):
+    """Gespiegelte, server-seitig abgelegte Schreibstil-Einstellungen des
+    Nutzers. Feldnamen = VERTRAG mit dem Add-in (TS-Interface gleichen Namens)."""
+    stil_profil: str = ""
+    signatur: str = ""
 
 
 class HealthResponse(BaseModel):

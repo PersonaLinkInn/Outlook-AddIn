@@ -98,6 +98,9 @@ def _model_pairs():
         # T15: Schreibstil-Analyse-Vertrag (samples optional sprache).
         ("StyleProfileRequest", s.StyleProfileRequest, "StyleProfileRequest"),
         ("StyleProfileResponse", s.StyleProfileResponse, "StyleProfileResponse"),
+        # L2: server-seitige Schreibstil-Einstellungen (Settings-Sync).
+        ("StyleSettingsRequest", s.StyleSettingsRequest, "StyleSettingsRequest"),
+        ("StyleSettingsResponse", s.StyleSettingsResponse, "StyleSettingsResponse"),
     ]
 
 

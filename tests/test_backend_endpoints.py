@@ -224,6 +224,102 @@ def test_style_profile_unknown_field_forbidden_422(client):
 
 
 # --------------------------------------------------------------------------- #
+# /settings (L2-Grundlage: server-seitige Schreibstil-Ablage; In-Memory-Store)
+# --------------------------------------------------------------------------- #
+def test_settings_default_empty(client):
+    """Frischer Nutzer -> leere Defaults (kein Store-Eintrag)."""
+    r = client.get("/settings")
+    assert r.status_code == 200, r.text
+    assert r.json() == {"stil_profil": "", "signatur": ""}
+
+
+def test_settings_put_then_get_roundtrip(client):
+    """PUT legt ab, GET liest exakt zurueck (gleiche App -> gleicher Store)."""
+    body = {"stil_profil": "- Anrede: Hallo [Name]\n- Abschluss: Beste Gruesse",
+            "signatur": "Max Mustermann\nSolarMuster GmbH"}
+    r = client.put("/settings", json=body)
+    assert r.status_code == 200, r.text
+    assert r.json() == body                     # PUT echot die abgelegten Werte
+    r2 = client.get("/settings")
+    assert r2.status_code == 200
+    assert r2.json() == body                     # GET liefert dasselbe
+
+
+def test_settings_put_partial_defaults(client):
+    """Fehlende Felder fallen auf leere Defaults (str = "")."""
+    r = client.put("/settings", json={"signatur": "Nur Signatur"})
+    assert r.status_code == 200, r.text
+    assert r.json() == {"stil_profil": "", "signatur": "Nur Signatur"}
+
+
+def test_settings_put_empty_body_ok(client):
+    """Leerer Body ist gueltig (beide Felder Default "")."""
+    r = client.put("/settings", json={})
+    assert r.status_code == 200, r.text
+    assert r.json() == {"stil_profil": "", "signatur": ""}
+
+
+def test_settings_unknown_field_forbidden_422(client):
+    """extra='forbid' -> unbekanntes Feld wird abgelehnt."""
+    r = client.put("/settings", json={"stil_profil": "x", "postfach": "leak@x.de"})
+    assert r.status_code == 422
+    assert r.json()["error"]["code"] == "invalid_request"
+
+
+def test_settings_stil_profil_too_long_422(client):
+    """max_length=6000 auf stil_profil -> 6001 Zeichen sind 422 (Datenminimierung)."""
+    r = client.put("/settings", json={"stil_profil": "x" * 6001})
+    assert r.status_code == 422
+
+
+def test_settings_signatur_too_long_422(client):
+    """max_length=1200 auf signatur -> 1201 Zeichen sind 422."""
+    r = client.put("/settings", json={"signatur": "y" * 1201})
+    assert r.status_code == 422
+
+
+def test_settings_injected_store_is_used(client):
+    """Tests koennen app.state.settings_store durch einen Fake ersetzen."""
+    from backend.settings_store import InMemorySettingsStore
+    fake = InMemorySettingsStore()
+    fake.put("local-dev", "vorbelegt", "sig")
+    client.app.state.settings_store = fake
+    r = client.get("/settings")
+    assert r.status_code == 200
+    assert r.json() == {"stil_profil": "vorbelegt", "signatur": "sig"}
+
+
+def test_settings_requires_auth(test_validator):
+    """/settings ist NICHT in EXEMPT_PATHS: ohne Token -> 401 (GET und PUT)."""
+    from conftest import APP_ID
+    settings = Settings(backend_app_id=APP_ID, region="germanywestcentral")
+    c = TestClient(create_app(settings=settings, validator=test_validator))
+    assert c.get("/settings").status_code == 401
+    assert c.put("/settings", json={"stil_profil": "x"}).status_code == 401
+
+
+def test_settings_uses_oid_claim_and_isolates_users(test_validator):
+    """Mit echtem Token B ist der RowKey der OID-Claim; verschiedene OIDs sind
+    getrennt (kein Cross-User-Leak). Nutzt den injizierten Test-Validator
+    (Signaturpruefung gegen den Test-Public-Key, kein Netz)."""
+    from conftest import APP_ID, make_token
+    settings = Settings(backend_app_id=APP_ID, region="germanywestcentral")
+    c = TestClient(create_app(settings=settings, validator=test_validator))
+
+    tok_a = make_token(oid="oid-user-a")
+    tok_b = make_token(oid="oid-user-b")
+    r = c.put("/settings", json={"stil_profil": "A-Stil", "signatur": "A-Sig"},
+              headers={"Authorization": f"Bearer {tok_a}"})
+    assert r.status_code == 200, r.text
+    # Nutzer B sieht NICHT die Daten von A.
+    r2 = c.get("/settings", headers={"Authorization": f"Bearer {tok_b}"})
+    assert r2.json() == {"stil_profil": "", "signatur": ""}
+    # Nutzer A liest seine eigenen Daten zurueck.
+    r3 = c.get("/settings", headers={"Authorization": f"Bearer {tok_a}"})
+    assert r3.json() == {"stil_profil": "A-Stil", "signatur": "A-Sig"}
+
+
+# --------------------------------------------------------------------------- #
 # Fehler-/Backoff-Durchreichung
 # --------------------------------------------------------------------------- #
 def test_engine_429_passthrough(client, monkeypatch):

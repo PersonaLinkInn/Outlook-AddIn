@@ -87,7 +87,8 @@ _bridge = func.AsgiMiddleware(_StripRoutePrefix(fastapi_app))
 
 @app.route(
     route="{*route}",                       # KEIN fuehrender Slash -> 'api/{*route}', kein '//'.
-    methods=[func.HttpMethod.GET, func.HttpMethod.POST, func.HttpMethod.OPTIONS],
+    methods=[func.HttpMethod.GET, func.HttpMethod.POST, func.HttpMethod.PUT,
+             func.HttpMethod.OPTIONS],       # PUT: /settings (Schreibstil-Ablage, L2).
     auth_level=func.AuthLevel.ANONYMOUS,    # App macht eigene Entra-Validierung (s. o.).
 )
 async def http_app_func(req: func.HttpRequest, context: func.Context) -> func.HttpResponse:

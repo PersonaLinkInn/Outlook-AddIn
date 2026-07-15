@@ -39,7 +39,8 @@ from .errors import ApiError, error_response
 from .knowledge import load_knowledge
 from .schemas import (CategorizeRequest, CategorizeResponse, DraftRequest,
                       DraftResponse, HealthResponse, Mode, StyleProfileRequest,
-                      StyleProfileResponse, SummaryRequest, SummaryResponse,
+                      StyleProfileResponse, StyleSettingsRequest,
+                      StyleSettingsResponse, SummaryRequest, SummaryResponse,
                       TasksRequest, TasksResponse)
 
 logging.basicConfig(level=logging.INFO)
@@ -105,6 +106,19 @@ def call_engine(correlation_id: str, fn, *args, **kwargs):
             raise ApiError(504, "engine_timeout",
                            "Zeitueberschreitung beim KI-Anbieter.") from e
         raise
+
+
+def user_settings_key(request: Request) -> str:
+    """Nutzer-Schluessel fuer die server-seitige Settings-Ablage.
+
+    Primaer der ``oid``-Claim (stabile, mandantenweite Objekt-ID) aus dem
+    validierten Token, Fallback ``sub``. Laeuft der lokale Dev-Bypass
+    (AUTH_DISABLED -> keine Claims), gibt es keinen OID -> stabiler Fallback
+    ``local-dev``. Claims werden NIE geloggt (DSGVO-Datenminimierung).
+    """
+    claims = getattr(request.state, "claims", None) or {}
+    uid = (str(claims.get("oid") or claims.get("sub") or "")).strip()
+    return uid or "local-dev"
 
 
 # --------------------------------------------------------------------------- #
@@ -173,6 +187,26 @@ def create_app(settings: Settings | None = None,
         from .queue_client import build_notification_enqueue
         app.state.notification_enqueue = build_notification_enqueue()
 
+    # L2-Grundlage: server-seitige Ablage der EIGENEN Schreibstil-Einstellungen
+    # (Stilprofil + Signatur) des angemeldeten Nutzers, damit der spaeter gated
+    # Worker Entwuerfe im Stil des Nutzers erzeugen kann. Lokal/Tests: In-Memory-
+    # Fake (kein Azure noetig, von Tests ueberschreibbar). In Azure: Table Storage.
+    # Fail-tolerant: scheitert der Azure-Store-Aufbau (RuntimeError), bootet die
+    # App weiter mit In-Memory + LAUTEM Log -- die /settings-Route bleibt nutzbar,
+    # ohne den restlichen Service (draft/summary/...) mitzureissen.
+    from .settings_store import InMemorySettingsStore
+    if in_azure:
+        try:
+            from .settings_store import build_settings_store
+            app.state.settings_store = build_settings_store()
+        except RuntimeError as e:
+            log.error("Settings-Store (Table Storage) nicht verfuegbar (%s) -- "
+                      "Fallback auf In-Memory; Schreibstil-Sync nicht persistent.",
+                      type(e).__name__)
+            app.state.settings_store = InMemorySettingsStore()
+    else:
+        app.state.settings_store = InMemorySettingsStore()
+
     if settings.auth_disabled:
         log.warning("AUTH_DISABLED aktiv -- Token-Validierung umgangen. "
                     "NUR fuer lokale Entwicklung/Nachweis zulaessig, NIEMALS "
@@ -228,7 +262,7 @@ def create_app(settings: Settings | None = None,
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
-        allow_methods=["POST", "GET", "OPTIONS"],
+        allow_methods=["POST", "GET", "PUT", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "X-Correlation-ID"],
         # Das Add-in liest die Korrelations-ID aus der Antwort -- ohne
         # expose_headers blockiert der Browser den Zugriff cross-origin.
@@ -357,6 +391,38 @@ def create_app(settings: Settings | None = None,
         log.info("style-profile: %d Proben cid=%s", len(req.samples), cid)
         return call_engine(cid, analyze_style, current_engine_cfg(),
                            req.samples, req.sprache)
+
+    # --- Schreibstil-Einstellungen (L2-Grundlage, gate-frei) -------------- #
+    # GET/PUT speichern/lesen NUR die eigenen App-Settings des angemeldeten
+    # Nutzers (Token B, OID-Schluessel) -- kein Kunden-Mailinhalt. Bewusst NICHT
+    # in EXEMPT_PATHS: die Auth-Middleware schuetzt beide wie /draft & Co.
+    def _settings_error(cid: str, exc: Exception) -> ApiError:
+        # Store-Fehler generisch nach aussen (nie Secret/Claims/Werte im Log).
+        log.warning("Settings-Store-Fehler cid=%s typ=%s", cid, type(exc).__name__)
+        return ApiError(502, "settings_unavailable",
+                        "Einstellungen sind derzeit nicht verfuegbar.")
+
+    @app.get("/settings", response_model=StyleSettingsResponse)
+    def get_settings(request: Request):
+        cid = request.state.correlation_id
+        try:
+            data = app.state.settings_store.get(user_settings_key(request))
+        except Exception as e:  # noqa: BLE001 -- generisch mappen, nichts leaken
+            raise _settings_error(cid, e) from e
+        return {"stil_profil": data.get("stil_profil", ""),
+                "signatur": data.get("signatur", "")}
+
+    @app.put("/settings", response_model=StyleSettingsResponse)
+    def put_settings(req: StyleSettingsRequest, request: Request):
+        cid = request.state.correlation_id
+        key = user_settings_key(request)
+        try:
+            app.state.settings_store.put(key, req.stil_profil, req.signatur)
+            data = app.state.settings_store.get(key)
+        except Exception as e:  # noqa: BLE001 -- generisch mappen, nichts leaken
+            raise _settings_error(cid, e) from e
+        return {"stil_profil": data.get("stil_profil", ""),
+                "signatur": data.get("signatur", "")}
 
     return app
 

@@ -43,12 +43,15 @@ _OTHER_PRIV = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 # --------------------------------------------------------------------------- #
 def make_token(*, aud=APP_ID, iss=ISSUER, scp="access_as_user", ver="2.0",
                alg="RS256", key=_PRIV, exp_delta=600, nbf_delta=-60,
-               kid="test-key-1"):
-    """Erzeugt ein selbst signiertes Test-JWT (Default: gueltig nach Contract)."""
+               kid="test-key-1", oid="test-oid"):
+    """Erzeugt ein selbst signiertes Test-JWT (Default: gueltig nach Contract).
+
+    ``oid`` ist der Objekt-ID-Claim (Nutzer-Schluessel der Settings-Ablage);
+    Default ``test-oid`` haelt bestehende Tests unveraendert."""
     now = int(time.time())
     claims = {"aud": aud, "iss": iss, "scp": scp, "ver": ver,
               "iat": now, "nbf": now + nbf_delta, "exp": now + exp_delta,
-              "oid": "test-oid", "tid": PILOT_TENANT_ID}
+              "oid": oid, "tid": PILOT_TENANT_ID}
     signing = "secret" if alg == "HS256" else key
     return jwt.encode(claims, signing, algorithm=alg, headers={"kid": kid})
 

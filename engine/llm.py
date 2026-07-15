@@ -10,10 +10,13 @@ Keine Secrets im Code. Schluessel kommen ausschliesslich aus ``cfg`` bzw.
 Umgebungsvariablen (spaeter Azure Key Vault).
 """
 import json
+import logging
 import os
 import time
 import urllib.error
 import urllib.request
+
+log = logging.getLogger("engine.llm")
 
 ANTHROPIC_URL = "https://api.anthropic.com/v1/messages"
 ANTHROPIC_VERSION = "2023-06-01"
@@ -279,6 +282,10 @@ def llm_complete(cfg, system, user_msg, max_tokens=1200, timeout=None):
         except (TypeError, ValueError):
             timeout = 90
     provider = (cfg.get("ai_provider") or DEFAULT_AI_PROVIDER).strip().lower()
+    # Secret-/inhaltsfreier Audit-Trail: NUR der Provider-Name (kontrolliertes
+    # Enum) -- kein Prompt, kein Key, kein Token. Erlaubt nach dem EU-Cutover die
+    # Laufzeit-Bestaetigung "kein US-Call" (Datenfluss-AVV.md Abschnitt 3/4).
+    log.info("LLM-Dispatch: provider=%s", provider)
     if provider == "azure_ai_inference":
         return call_azure_ai_inference(cfg, system, user_msg,
                                        max_tokens=max_tokens, timeout=timeout)

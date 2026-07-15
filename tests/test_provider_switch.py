@@ -97,3 +97,27 @@ def test_ai_provider_env_unset_defaults_to_anthropic(monkeypatch):
 
     out = llm.llm_complete(settings.engine_cfg(), "SYS", "USER")
     assert out == "CLAUDE_DEFAULT_OK"
+
+
+def test_dispatch_logs_provider_but_never_prompt_content(monkeypatch, caplog):
+    """Der Dispatch-Log traegt NUR den Provider-Namen (Audit "kein US-Call"),
+    aber NIEMALS Prompt-/Mail-Inhalt oder Key (Datenfluss-AVV.md Abschnitt 4)."""
+    _clean_provider_env(monkeypatch)
+    monkeypatch.setenv("AI_PROVIDER", "azure_ai_inference")
+    monkeypatch.setenv("AZURE_AI_BASE_URL", "https://foundry.eu/openai/v1/")
+    monkeypatch.setenv("AZURE_AI_DEPLOYMENT", "Mistral-Large-3")
+    monkeypatch.setenv("AZURE_AI_KEY", "SECRET-KEY-XYZ")
+    monkeypatch.setattr(
+        llm, "call_azure_ai_inference",
+        lambda cfg, system, user_msg, max_tokens=1200, timeout=90: "OK")
+
+    cfg = load_settings().engine_cfg()
+    with caplog.at_level("INFO", logger="engine.llm"):
+        llm.llm_complete(cfg, "GEHEIMER-BETREFF", "GEHEIMER-MAILTEXT")
+
+    dispatch = [r.getMessage() for r in caplog.records
+                if r.name == "engine.llm"]
+    assert any("provider=azure_ai_inference" in m for m in dispatch)
+    blob = " ".join(dispatch)
+    assert "GEHEIMER-BETREFF" not in blob and "GEHEIMER-MAILTEXT" not in blob
+    assert "SECRET-KEY-XYZ" not in blob

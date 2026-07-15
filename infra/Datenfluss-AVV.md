@@ -12,6 +12,18 @@ Welche Daten gehen in welche Region zu welchem Subverarbeiter — und wie wird s
 > das A/B-Gate aus `docs/EU-Engine-Plan.md` faellt (s. Abschnitt 3). Diese Doku beschreibt **beide**
 > Pfade — den aktuell aktiven (Anthropic/US) und den vorbereiteten Ziel-Pfad (Mistral/EU) — und ist
 > in dem Sinn bereits "EU-resident dokumentiert", dass der EU-Pfad vollstaendig beschrieben ist.
+>
+> **Update 2026-07-15 (Cutover-Readiness):** Der Code-/Doku-Teil des Switch ist **fertig und
+> verifiziert** — `engine/llm.py` `azure_ai_inference`-Zweig produktionsreif (429-Backoff, Timeout,
+> secret-freies Fehlerbild, Entra-Token + Key-Fallback), Config-Precedence in `backend/config.py`,
+> funktionaler Switch-Proof `tests/test_provider_switch.py` (Env→Config→Dispatch, gemockt, kein
+> US-Call). Das **Qualitaets-Gate** wurde vom fehleranfaelligen „EU ≥ Baseline"-Vergleich auf ein
+> **Absolut-Gate** umgestellt und **BESTANDEN** (EU 59,6/60, Hard-Gate 0/10; `tests/spike_b/
+> AB-RESULT-TEMPLATE.md`, `docs/EU-Engine-Gate-Entscheidung.md`). **Es fehlt kein Code mehr** — offen
+> sind ausschliesslich (i) die Azure-Aktionen (Foundry-Rolle + App-Setting `AI_PROVIDER` umlegen,
+> Abschnitt 2a/3), (ii) die **Ratifizierung** (2. Blind-Bewerter, DSB) und (iii) die **DSFA-
+> Finalisierung** (`docs/DSFA-Entwurf.md`). Abschnitt 3 ist entsprechend auf das Absolut-Gate
+> aktualisiert.
 
 ---
 
@@ -97,16 +109,23 @@ erfuellt**, solange nicht umgeschaltet wird. Das Hosting (WS-3) ist EU-resident 
 Provider-Wechsel ist **ohne Hosting-Umbau** moeglich (Provider-Abstraktion in `engine/llm.py`,
 App-Setting-Switch ohne Code-Aenderung).
 
-**Die Sperre faellt nur bei BEIDEN Bedingungen gleichzeitig** (s. `docs/EU-Engine-Plan.md`):
-1. A/B-Vergleich bestaetigt **„EU ≥ Baseline"** nach Rubrik (`docs/Spike-B-Engine-EU.md`) — Revier
-   `qa-verifier`.
-2. Datenfluss EU-resident dokumentiert — **dieser Abschnitt + Abschnitt 1/2** (azure-platform, erfuellt).
+**Die Sperre faellt nur, wenn ALLE Bedingungen gleichzeitig erfuellt sind** (Gate-Framing seit
+2026-07-15 aktualisiert, s. `docs/EU-Engine-Gate-Entscheidung.md`):
+1. **Qualitaets-Gate (Absolut-Gate) bestanden** — ersetzt den frueheren „EU ≥ Baseline"-Vergleich
+   (ein US-Modell, das ohnehin nie in Produktion geht, taugt nicht als Messlatte). Schwellen:
+   Mittelwert ≥ 48/60, Hard-Gate = 0 (k.o.), jedes Kernkriterium ≥ 3,0. **STATUS: BESTANDEN**
+   (EU 59,6/60, Hard-Gate 0/10; `tests/spike_b/AB-RESULT-TEMPLATE.md`). ⚠️ **Ratifizierung offen:**
+   2. Blind-Bewerter/Blind-Lauf + DSB (Methodik-Vorbehalt n=1/unverblindet).
+2. **Datenfluss EU-resident dokumentiert** — **dieser Abschnitt + Abschnitt 1/2** (azure-platform,
+   erfuellt).
+3. **DSFA (Art. 35) finalisiert** — Entwurf liegt vor (`docs/DSFA-Entwurf.md`); offen sind LIA,
+   Betriebsvereinbarung/§26-BDSG, Transparenzhinweise, Art.-9-Erlaubnistatbestand, Art.-30-Bezug.
 
-Bis beide Bedingungen erfuellt UND der Provider real umgeschaltet (`AI_PROVIDER=azure_ai_inference`,
+Bis alle Bedingungen erfuellt UND der Provider real umgeschaltet (`AI_PROVIDER=azure_ai_inference`,
 App-Settings deployt, Foundry-Rolle gesetzt) sind, gilt **(in IaC verankert, `env/pilot.bicepparam`):
-nur anonymisierte/synthetische Daten.** Die reine Bereitstellung der App-Settings/Doku durch WT-2 hebt
-die Sperre **nicht** auf — das erfordert zusaetzlich das A/B-Gate (WT-3) und die Freigabe durch
-`security-compliance-guard` (WT-4).
+nur anonymisierte/synthetische Daten.** Die reine Bereitstellung von Code/App-Settings/Doku hebt die
+Sperre **nicht** auf — das erfordert zusaetzlich die Gate-Ratifizierung + DSFA-Finalisierung und die
+Freigabe durch `security-compliance-guard`/DSB.
 
 ---
 

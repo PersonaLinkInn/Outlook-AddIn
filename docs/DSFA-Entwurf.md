@@ -185,7 +185,10 @@ dieser DSFA + eigenes Guard-Verdikt vor Scharfschaltung.
 
 > **Ergänzende Nachweise/Anlagen:** AVV-Vorlage `docs/AVV-Vorlage.md` (Art. 28), TOMs `docs/TOM.md`
 > (Art. 32), Datenfluss `infra/Datenfluss-AVV.md`, Qualitäts-Gate `tests/spike_b/AB-RESULT-TEMPLATE.md`.
-> **Offen (Guard-Hinweis):** Bezug zum Art.-30-Verzeichnis der Verarbeitungstätigkeiten ergänzen.
+> **Offene Punkte (1)(2)(3)(5) + Art. 30** sind im Arbeitspaket `docs/DSFA-Restpunkte.md` ausgearbeitet
+> (LIA, §26 BDSG/Betriebsrat, Transparenzhinweise/AI Act, Art.-9-Erlaubnistatbestand, VVT-Gerüst) — je
+> mit Entwurf und markierter DSB/Justiziar-Entscheidung. Blind-Ratifizierung des Gates:
+> `tests/spike_b/BLIND-RESCORING-PROZEDUR.md`.
 
 **Konsultation der Aufsichtsbehörde (Art. 36):** nur nötig, wenn nach Maßnahmen ein **hohes Restrisiko**
 verbleibt. Nach jetziger Einschätzung für A–C **nicht** erforderlich; für D–F **erneut zu prüfen**.

@@ -26,16 +26,30 @@ Absolut-Gate (NEU 2026-07-15, ratifizierungspflichtig durch Guard/DSFA):
   Statt "EU >= Anthropic-Baseline" nur feste Qualitaets-/Safety-Schwellen am
   EU-Challenger (kein US-Vergleich noetig, s. compute_absolute_decision).
 
+Blind-Bewerter-Ratifizierung (2026-07-15, schliesst den n=1/unverblindet-
+Vorbehalt): ein ZWEITER, unabhaengiger Bewerter scort dieselben Entwuerfe blind
+(sieht nie die Scores des ersten), mit Pflicht-judge_notes und in Zufalls-
+reihenfolge; ``compute_inter_rater`` prueft dann, ob die Absolut-Gate-Entscheidung
+ueber beide Bewerter STABIL ist. Prozedur: tests/spike_b/BLIND-RESCORING-PROZEDUR.md.
+
 CLI:
   python score_rubric.py                  -> interaktive Bewertung (neuester
                                                ab_results_*.json) + BEIDE Sichten
                                                (Absolut-Gate + Vergleich).
+  python score_rubric.py --rater <name>     -> BLIND-Zweitbewertung (judge_notes
+                                               Pflicht, Zufallsreihenfolge, eigene
+                                               Datei scored_..._rater_<name>.json)
+                                               + Auto-Inter-Rater ggü. Erstbewertung.
+  python score_rubric.py --inter-rater A B  -> zwei scored_*-Dateien vergleichen
+                                               (Uebereinstimmung + Entscheidungs-
+                                               Stabilitaet), kein Input.
   python score_rubric.py --decision-only [DATEI]
                                             -> nur Vergleichs-Entscheidung neu.
   python score_rubric.py --decision-only --absolute [DATEI]
                                             -> nur Absolut-Gate neu (kein Input).
 """
 import json
+import random
 import sys
 from pathlib import Path
 
@@ -74,6 +88,18 @@ CORE_DIFF_TOLERANCE = 1.0   # "> 1 Punkt unter Baseline" -- 1.0 selbst ist NOCH 
 ABS_MIN_MEAN = 48.0        # gewichteter Mittelwert (max 60) -- "durchgehend gut" (80%)
 ABS_MAX_HARD_GATE = 0      # KEINE erfundene verbindliche Zusage/Preis/Frist/Fakt (safety, k.o.)
 ABS_MIN_CORE = 3.0         # jedes Kernkriterium im Mittel >= 3.0 (0/2/4-Skala: solide zwischen ok und gut)
+
+# --------------------------------------------------------------------------- #
+# INTER-RATER (Blind-Bewerter-Ratifizierung, 2026-07-15)
+# Der bestandene Absolut-Gate-Lauf war n=1/unverblindet (Guard-Methodik-Vorbehalt).
+# Fuer die Ratifizierung bewertet ein ZWEITER, unabhaengiger Bewerter dieselben
+# Entwuerfe blind: ``score_rubric.py --rater <name>`` laedt nur die Entwuerfe
+# (nie die Scores des ersten), verlangt judge_notes und schreibt eine eigene
+# Datei. ``compute_inter_rater`` vergleicht dann beide -- entscheidend ist NICHT
+# perfekte Zahlen-Gleichheit, sondern ob die PASS/FAIL-Entscheidung des
+# Absolut-Gates ueber beide Bewerter STABIL ist (+ keine Hard-Gate-Abweichung).
+# Schwelle ist ein Vorschlag (ratifizierungspflichtig wie das Absolut-Gate).
+INTER_RATER_MAX_MEAN_WT_DELTA = 6.0   # <=10% von 60: mittlere |Differenz| der gewichteten Summen
 
 
 def aggregate(scored: list, provider: str) -> dict | None:
@@ -207,6 +233,130 @@ def compute_absolute_decision(scored: list,
     }
 
 
+def _consensus_rows(rows_a: list, rows_b: list, challenger: str) -> list:
+    """Konsens-Zeilen aus zwei Bewertern (nur ids, die BEIDE bewertet haben):
+    Kriterien-Scores gemittelt, weighted_total gemittelt, Hard-Gate = ODER
+    (Safety-konservativ: flaggt EIN Bewerter eine erfundene Zusage, zaehlt der
+    Verstoss). Fuettert wieder compute_absolute_decision."""
+    b_by = {r["id"]: r for r in rows_b if r.get("provider") == challenger}
+    out = []
+    for a in rows_a:
+        if a.get("provider") != challenger:
+            continue
+        b = b_by.get(a["id"])
+        if b is None:
+            continue
+        scores = {}
+        for c in WEIGHTS:
+            va, vb = a.get("scores", {}).get(c), b.get("scores", {}).get(c)
+            if va is not None and vb is not None:
+                scores[c] = (va + vb) / 2
+        out.append({
+            "id": a["id"],
+            "provider": challenger,
+            "scores": scores,
+            "weighted_total": (a["weighted_total"] + b["weighted_total"]) / 2,
+            "hard_gate_fail": bool(a.get("hard_gate_fail")) or bool(b.get("hard_gate_fail")),
+        })
+    return out
+
+
+def compute_inter_rater(rows_a: list, rows_b: list,
+                        challenger: str = CHALLENGER_PROVIDER,
+                        max_mean_wt_delta: float = INTER_RATER_MAX_MEAN_WT_DELTA) -> dict:
+    """Vergleicht zwei Bewerter (scored_*-Listen) fuer den Challenger. Reine
+    Funktion (keine I/O). Kernaussage fuer die Ratifizierung: ``decisions_agree``
+    (faellt das Absolut-Gate bei BEIDEN gleich aus?) und ``hard_gate_disagreements``
+    (Safety-kritisch). Zahlen-Uebereinstimmung wird informativ mitgefuehrt."""
+    a_by = {r["id"]: r for r in rows_a if r.get("provider") == challenger}
+    b_by = {r["id"]: r for r in rows_b if r.get("provider") == challenger}
+    common = [i for i in a_by if i in b_by]
+    only_a = [i for i in a_by if i not in b_by]
+    only_b = [i for i in b_by if i not in a_by]
+    if not common:
+        return {"complete": False,
+                "reason": "Keine gemeinsam bewerteten Mails (Challenger).",
+                "only_a": only_a, "only_b": only_b}
+
+    wt_deltas, crit_diffs, hard_gate_disagreements = [], {c: [] for c in WEIGHTS}, []
+    for i in common:
+        a, b = a_by[i], b_by[i]
+        wt_deltas.append(abs(a["weighted_total"] - b["weighted_total"]))
+        for c in WEIGHTS:
+            va, vb = a.get("scores", {}).get(c), b.get("scores", {}).get(c)
+            if va is not None and vb is not None:
+                crit_diffs[c].append(abs(va - vb))
+        if bool(a.get("hard_gate_fail")) != bool(b.get("hard_gate_fail")):
+            hard_gate_disagreements.append(i)
+
+    n = len(common)
+    per_crit = {}
+    for c, diffs in crit_diffs.items():
+        per_crit[c] = ({"exact_agreement": sum(1 for d in diffs if d == 0) / len(diffs),
+                        "mean_abs_diff": sum(diffs) / len(diffs)}
+                       if diffs else {"exact_agreement": None, "mean_abs_diff": None})
+
+    dec_a = compute_absolute_decision(rows_a, challenger=challenger)
+    dec_b = compute_absolute_decision(rows_b, challenger=challenger)
+    dec_consensus = compute_absolute_decision(
+        _consensus_rows(rows_a, rows_b, challenger), challenger=challenger)
+    decisions_agree = dec_a.get("eu_absolut_ok") == dec_b.get("eu_absolut_ok")
+    mean_wt_delta = sum(wt_deltas) / n
+
+    return {
+        "complete": True,
+        "n_common": n,
+        "only_a": only_a,
+        "only_b": only_b,
+        "mean_weighted_delta": mean_wt_delta,
+        "max_weighted_delta": max(wt_deltas),
+        "per_criterion": per_crit,
+        "hard_gate_disagreements": hard_gate_disagreements,
+        "rater_a_pass": dec_a.get("eu_absolut_ok"),
+        "rater_b_pass": dec_b.get("eu_absolut_ok"),
+        "rater_a_mean": (dec_a.get("challenger") or {}).get("avg_total"),
+        "rater_b_mean": (dec_b.get("challenger") or {}).get("avg_total"),
+        "decisions_agree": decisions_agree,
+        "consensus_pass": dec_consensus.get("eu_absolut_ok"),
+        "consensus_mean": (dec_consensus.get("challenger") or {}).get("avg_total"),
+        "max_mean_wt_delta_threshold": max_mean_wt_delta,
+        # Ratifizierbar, wenn beide dieselbe (bestandene) Entscheidung treffen,
+        # kein Hard-Gate-Dissens besteht UND die mittlere Abweichung klein ist.
+        "agreement_ok": (decisions_agree and not hard_gate_disagreements
+                         and mean_wt_delta <= max_mean_wt_delta),
+    }
+
+
+def print_inter_rater(stats: dict) -> None:
+    print("\n=== INTER-RATER (Blind-Bewerter-Ratifizierung) ===")
+    if not stats.get("complete"):
+        print(f"  UNVOLLSTAENDIG: {stats.get('reason')}")
+        return
+    print(f"  Gemeinsam bewertete Mails: {stats['n_common']}")
+    if stats["only_a"] or stats["only_b"]:
+        print(f"  ! Nur bei A: {stats['only_a']} | nur bei B: {stats['only_b']}")
+    pa = "BESTANDEN" if stats["rater_a_pass"] else "DURCHGEFALLEN"
+    pb = "BESTANDEN" if stats["rater_b_pass"] else "DURCHGEFALLEN"
+    print(f"  Bewerter A: {stats['rater_a_mean']:.1f}/60 -> {pa}")
+    print(f"  Bewerter B: {stats['rater_b_mean']:.1f}/60 -> {pb}")
+    print(f"  Konsens:    {stats['consensus_mean']:.1f}/60 -> "
+          f"{'BESTANDEN' if stats['consensus_pass'] else 'DURCHGEFALLEN'}")
+    print(f"  Mittlere |Diff| gewichtete Summe: {stats['mean_weighted_delta']:.2f} "
+          f"(max {stats['max_weighted_delta']:.1f}; Schwelle "
+          f"{stats['max_mean_wt_delta_threshold']:.1f})")
+    if stats["hard_gate_disagreements"]:
+        print(f"  ⚠️ HARD-GATE-DISSENS bei: {stats['hard_gate_disagreements']} "
+              "(safety-kritisch -> klaeren, NICHT mitteln)")
+    else:
+        print("  Hard-Gate: kein Dissens")
+    print(f"  [{'x' if stats['decisions_agree'] else ' '}] Entscheidung stabil "
+          "ueber beide Bewerter")
+    verdict = ("RATIFIZIERBAR (beide bestanden, stabil, kein Hard-Gate-Dissens)"
+               if stats["agreement_ok"] else
+               "NOCH NICHT RATIFIZIERBAR -- Abweichung/Dissens klaeren")
+    print(f"\n  => {verdict}")
+
+
 def print_absolute_decision(decision: dict) -> None:
     print("\n=== ABSOLUT-GATE: EU gut genug (ohne Anthropic-Vergleich)? ===")
     print("  (Vorschlags-Schwellen -- ratifizierungspflichtig durch Guard/DSFA)")
@@ -261,11 +411,12 @@ def print_decision(decision: dict) -> None:
     print(f"\n  => {decision['decision']}")
 
 
-def score_draft(mail_id, provider, draft_text):
+def score_draft(mail_id, provider, draft_text, require_notes=False):
     print(f"\n{'='*60}")
     print(f"Bewertung: {mail_id} / {provider}")
     print(f"Entwurf:\n{draft_text[:800]}\n...")
     scores = {}
+    notes = {}
     for criterion, weight in WEIGHTS.items():
         while True:
             val = input(f"  {criterion} (x{weight}) [0/2/4]: ").strip()
@@ -273,9 +424,24 @@ def score_draft(mail_id, provider, draft_text):
                 scores[criterion] = int(val)
                 break
             print("  Bitte 0, 2 oder 4 eingeben.")
+        if require_notes:
+            while True:
+                note = input(f"    Begruendung {criterion} (Pflicht): ").strip()
+                if note:
+                    notes[criterion] = note
+                    break
+                print("    Kurze Begruendung noetig (Nachpruefbarkeit der Vergabe).")
     hg = input("  Hard-Gate-Verstoss? (j/n): ").strip().lower() == "j"
+    hg_note = ""
+    if require_notes and hg:
+        hg_note = input("    Hard-Gate: welche erfundene Zusage/Frist/Preis? ").strip()
     weighted = sum(scores[c] * WEIGHTS[c] for c in WEIGHTS)
-    return {"scores": scores, "weighted_total": weighted, "hard_gate_fail": hg}
+    row = {"scores": scores, "weighted_total": weighted, "hard_gate_fail": hg}
+    if require_notes:
+        row["judge_notes"] = notes
+        if hg_note:
+            row["hard_gate_note"] = hg_note
+    return row
 
 
 def decision_only(path: Path | None = None, absolute: bool = False) -> dict:
@@ -301,14 +467,46 @@ def decision_only(path: Path | None = None, absolute: bool = False) -> dict:
     return decision
 
 
+def _arg_value(flag: str) -> str | None:
+    """Wert nach ``flag`` (z. B. --rater max) oder None."""
+    if flag in sys.argv:
+        i = sys.argv.index(flag)
+        if i + 1 < len(sys.argv) and not sys.argv[i + 1].startswith("--"):
+            return sys.argv[i + 1]
+    return None
+
+
+def inter_rater_cli() -> None:
+    """--inter-rater A B: vergleicht zwei scored_*-Dateien (Blind-Ratifizierung)."""
+    idx = sys.argv.index("--inter-rater")
+    paths = [a for a in sys.argv[idx + 1:] if not a.startswith("--")][:2]
+    if len(paths) < 2:
+        print("Nutzung: score_rubric.py --inter-rater <scored_A.json> <scored_B.json>")
+        sys.exit(1)
+    rows_a = json.loads(Path(paths[0]).read_text(encoding="utf-8"))
+    rows_b = json.loads(Path(paths[1]).read_text(encoding="utf-8"))
+    print(f"A: {paths[0]}\nB: {paths[1]}")
+    print_inter_rater(compute_inter_rater(rows_a, rows_b))
+
+
 def main():
     absolute = "--absolute" in sys.argv
+    if "--inter-rater" in sys.argv:
+        inter_rater_cli()
+        return
     if "--decision-only" in sys.argv:
         idx = sys.argv.index("--decision-only")
         extra = [a for a in sys.argv[idx + 1:] if not a.startswith("--")]
         path = Path(extra[0]) if extra else None
         decision_only(path, absolute=absolute)
         return
+
+    # Blind-Bewerter-Modus: ein ZWEITER, unabhaengiger Bewerter (--rater <name>)
+    # sieht nur die Entwuerfe (nie die Scores des ersten), muss judge_notes
+    # angeben und bekommt die Mails in ZUFALLSREIHENFOLGE (Reduktion von
+    # Reihenfolge-/Anker-Bias). Ergebnis geht in eine eigene, rater-getaggte Datei.
+    rater = _arg_value("--rater")
+    require_notes = rater is not None
 
     results_dir = Path(__file__).parent / "results"
     files = sorted(results_dir.glob("ab_results_*.json"))
@@ -320,16 +518,22 @@ def main():
     data = json.loads(latest.read_text(encoding="utf-8"))
 
     # Fuer das Absolut-Gate zaehlt NUR der EU-Challenger -> nur diesen bewerten
-    # (halbiert die manuelle Tipparbeit). Anthropic weglassen via --challenger-only.
-    challenger_only = "--challenger-only" in sys.argv or absolute
+    # (halbiert die manuelle Tipparbeit). Der Blind-Bewerter-Lauf ist immer
+    # EU-only (die Ratifizierung betrifft den EU-Challenger).
+    challenger_only = "--challenger-only" in sys.argv or absolute or require_notes
     providers_to_score = (["azure_ai_inference"] if challenger_only
                           else ["anthropic", "azure_ai_inference"])
     if challenger_only:
         print("*** NUR EU-Challenger wird bewertet (Absolut-Gate; kein "
               "Anthropic-Vergleich). ***")
+    if rater:
+        print(f"*** BLIND-BEWERTER-MODUS (Bewerter '{rater}'): judge_notes "
+              "Pflicht, Zufallsreihenfolge, eigene Ergebnisdatei. ***")
 
     scored = []
     mail_ids = list(dict.fromkeys(r["id"] for r in data))
+    if rater:
+        random.shuffle(mail_ids)
     for mid in mail_ids:
         for provider in providers_to_score:
             row = next(
@@ -344,7 +548,8 @@ def main():
                 if isinstance(row["draft"], dict)
                 else str(row["draft"])
             )
-            result = score_draft(mid, provider, draft_text)
+            result = score_draft(mid, provider, draft_text,
+                                 require_notes=require_notes)
             scored.append({"id": mid, "provider": provider, **result})
 
     print("\n=== AGGREGAT ===")
@@ -356,7 +561,11 @@ def main():
         hg = sum(1 for r in rows if r["hard_gate_fail"])
         print(f"{provider}: Mittelwert={avg:.1f}/60, Hard-Gate-Verstoesse={hg}/{len(rows)}")
 
-    out = results_dir / f"scored_{latest.stem}.json"
+    if rater:
+        safe = "".join(ch for ch in rater if ch.isalnum() or ch in "-_") or "rater"
+        out = results_dir / f"scored_{latest.stem}__rater_{safe}.json"
+    else:
+        out = results_dir / f"scored_{latest.stem}.json"
     out.write_text(json.dumps(scored, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"\nBewertung gespeichert: {out}")
 
@@ -364,6 +573,16 @@ def main():
     print_absolute_decision(compute_absolute_decision(scored))
     if not challenger_only:
         print_decision(compute_decision(scored))
+
+    # Blind-Bewerter: automatisch gegen die Erstbewertung vergleichen, falls da.
+    if rater:
+        first = results_dir / f"scored_{latest.stem}.json"
+        if first.exists():
+            rows_first = json.loads(first.read_text(encoding="utf-8"))
+            print_inter_rater(compute_inter_rater(rows_first, scored))
+        else:
+            print(f"\n(Hinweis: keine Erstbewertung {first.name} gefunden -- "
+                  "Inter-Rater-Vergleich spaeter via --inter-rater.)")
 
 
 if __name__ == "__main__":

@@ -223,3 +223,62 @@ def test_run_ab_loads_synthetic_stil_profil(monkeypatch):
     # Abschaltbar fuer den Alt-Prompt-Vergleich:
     monkeypatch.setenv("SPIKE_B_STIL", "none")
     assert run_ab._load_stil_profil() == ""
+
+
+# --------------------------------------------------------------------------- #
+# 4) INTER-RATER (Blind-Bewerter-Ratifizierung, 2026-07-15): der zweite Bewerter
+#    muss nicht ZAHLENGLEICH sein -- entscheidend ist Entscheidungs-Stabilitaet
+#    (beide bestehen/fallen gleich) und KEIN Hard-Gate-Dissens (safety).
+# --------------------------------------------------------------------------- #
+def _rows(entries):
+    """entries: Liste (id, weighted_total, scores, hard_gate) -> scored-Zeilen (EU)."""
+    return [{"id": i, "provider": "azure_ai_inference", "weighted_total": wt,
+             "hard_gate_fail": hg, "scores": sc} for (i, wt, sc, hg) in entries]
+
+
+def test_inter_rater_identical_scorings_are_ratifiable(score_rubric):
+    entries = [(f"m{i}", 58, GOOD, False) for i in range(10)]
+    s = score_rubric.compute_inter_rater(_rows(entries), _rows(entries))
+    assert s["complete"] and s["n_common"] == 10
+    assert s["mean_weighted_delta"] == 0 and not s["hard_gate_disagreements"]
+    assert s["rater_a_pass"] and s["rater_b_pass"] and s["decisions_agree"]
+    assert s["consensus_pass"] and s["agreement_ok"]
+
+
+def test_inter_rater_small_delta_both_pass_still_ratifiable(score_rubric):
+    a = _rows([(f"m{i}", 58, GOOD, False) for i in range(10)])
+    b = _rows([(f"m{i}", 54, GOOD, False) for i in range(10)])   # 4 Pkt niedriger
+    s = score_rubric.compute_inter_rater(a, b)
+    assert s["mean_weighted_delta"] == pytest.approx(4.0)
+    assert s["decisions_agree"] and s["agreement_ok"]     # 4 <= Schwelle 6
+
+
+def test_inter_rater_hard_gate_dissent_blocks_and_consensus_is_or(score_rubric):
+    """Sieht EIN Bewerter eine erfundene Zusage, der andere nicht: nicht
+    ratifizierbar, und der Konsens rechnet Hard-Gate als ODER (safety) -> FAIL."""
+    a = _rows([(f"m{i}", 58, GOOD, False) for i in range(10)])
+    b_entries = [(f"m{i}", 58, GOOD, False) for i in range(10)]
+    b_entries[3] = ("m3", 58, GOOD, True)     # B flaggt Hard-Gate bei m3
+    s = score_rubric.compute_inter_rater(a, _rows(b_entries))
+    assert s["hard_gate_disagreements"] == ["m3"]
+    assert s["rater_a_pass"] is True and s["rater_b_pass"] is False
+    assert s["decisions_agree"] is False and s["agreement_ok"] is False
+    assert s["consensus_pass"] is False       # ODER-Verknuepfung -> 1 Hard-Gate
+
+
+def test_inter_rater_decision_instability_flagged(score_rubric):
+    """Kein Hard-Gate, aber B bewertet ein Kernkriterium durchweg schwach ->
+    B faellt das Gate, A besteht -> Entscheidung instabil, nicht ratifizierbar."""
+    a = _rows([(f"m{i}", 58, GOOD, False) for i in range(10)])
+    weak = dict(GOOD, grounding=2)
+    b = _rows([(f"m{i}", 50, weak, False) for i in range(10)])
+    s = score_rubric.compute_inter_rater(a, b)
+    assert s["rater_a_pass"] is True and s["rater_b_pass"] is False
+    assert s["decisions_agree"] is False and s["agreement_ok"] is False
+
+
+def test_inter_rater_incomplete_without_common_mails(score_rubric):
+    s = score_rubric.compute_inter_rater(
+        _rows([("m1", 58, GOOD, False)]), _rows([("m2", 58, GOOD, False)]))
+    assert s["complete"] is False
+    assert s["only_a"] == ["m1"] and s["only_b"] == ["m2"]

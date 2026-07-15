@@ -282,3 +282,17 @@ def test_inter_rater_incomplete_without_common_mails(score_rubric):
         _rows([("m1", 58, GOOD, False)]), _rows([("m2", 58, GOOD, False)]))
     assert s["complete"] is False
     assert s["only_a"] == ["m1"] and s["only_b"] == ["m2"]
+
+
+def test_print_inter_rater_is_windows_console_safe(score_rubric, capsys):
+    """Regression: die Konsolenausgabe muss auf Windows (cp1252) kodierbar sein --
+    inkl. Hard-Gate-Dissens-Pfad (frueher ein Emoji -> UnicodeEncodeError). pytest
+    captured als UTF-8, daher hier explizit gegen cp1252 pruefen."""
+    a = _rows([(f"m{i}", 58, GOOD, False) for i in range(3)])
+    b_entries = [(f"m{i}", 58, GOOD, False) for i in range(3)]
+    b_entries[1] = ("m1", 58, GOOD, True)     # erzwingt Hard-Gate-Dissens
+    stats = score_rubric.compute_inter_rater(a, _rows(b_entries))
+    score_rubric.print_inter_rater(stats)
+    out = capsys.readouterr().out
+    assert "HARD-GATE-DISSENS" in out
+    out.encode("cp1252")                       # darf NICHT UnicodeEncodeError werfen

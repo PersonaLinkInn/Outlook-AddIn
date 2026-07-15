@@ -345,7 +345,7 @@ def print_inter_rater(stats: dict) -> None:
           f"(max {stats['max_weighted_delta']:.1f}; Schwelle "
           f"{stats['max_mean_wt_delta_threshold']:.1f})")
     if stats["hard_gate_disagreements"]:
-        print(f"  ⚠️ HARD-GATE-DISSENS bei: {stats['hard_gate_disagreements']} "
+        print(f"  !! HARD-GATE-DISSENS bei: {stats['hard_gate_disagreements']} "
               "(safety-kritisch -> klaeren, NICHT mitteln)")
     else:
         print("  Hard-Gate: kein Dissens")

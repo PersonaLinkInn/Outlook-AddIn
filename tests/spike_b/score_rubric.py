@@ -22,13 +22,18 @@ Entscheidungslogik "EU >= Baseline" (docs/Spike-B-Engine-EU.md):
 ``compute_decision()`` ist eine reine Funktion (keine I/O) -- direkt mit
 Beispiel-/Mock-Scores testbar, auch ohne echten A/B-Lauf.
 
+Absolut-Gate (NEU 2026-07-15, ratifizierungspflichtig durch Guard/DSFA):
+  Statt "EU >= Anthropic-Baseline" nur feste Qualitaets-/Safety-Schwellen am
+  EU-Challenger (kein US-Vergleich noetig, s. compute_absolute_decision).
+
 CLI:
   python score_rubric.py                  -> interaktive Bewertung (neuester
-                                               ab_results_*.json) + Entscheidung
+                                               ab_results_*.json) + BEIDE Sichten
+                                               (Absolut-Gate + Vergleich).
   python score_rubric.py --decision-only [DATEI]
-                                            -> nur Entscheidung aus einer
-                                               bereits vorhandenen scored_*.json
-                                               neu berechnen (kein Input noetig).
+                                            -> nur Vergleichs-Entscheidung neu.
+  python score_rubric.py --decision-only --absolute [DATEI]
+                                            -> nur Absolut-Gate neu (kein Input).
 """
 import json
 import sys
@@ -48,6 +53,24 @@ CORE_CRITERIA = ("faktische_korrektheit", "grounding", "halluzinationsfreiheit")
 BASELINE_PROVIDER = "anthropic"
 CHALLENGER_PROVIDER = "azure_ai_inference"
 CORE_DIFF_TOLERANCE = 1.0   # "> 1 Punkt unter Baseline" -- 1.0 selbst ist NOCH ok
+
+# --------------------------------------------------------------------------- #
+# ABSOLUT-GATE (Vorschlag 2026-07-15, ratifizierungspflichtig durch
+# security-compliance-guard + DSB/DSFA).
+#
+# WARUM: Der Vergleich "EU >= Anthropic-Baseline" misst das Falsche -- Anthropic
+# (US) darf wegen Datenresidenz NIE Produktions-Engine sein, also ist die Frage
+# nicht "so gut wie das US-Modell", sondern "absolut gut genug". Zudem deckt das
+# Stilprofil (seit 2026-07-07 immer im Prompt) genau die Ton/Stil-Dimension,
+# in der Anthropic vorne lag. Das Absolut-Gate entkoppelt vom US-Modell und
+# behaelt das eigentliche Risiko im Blick: erfundene Zusagen/Preise/Fristen
+# (Hard-Gate) und schwache Kern-Substanz.
+#
+# Schwellen sind bewusst konservativ und CLI-ueberschreibbar. Sie sind ein
+# VORSCHLAG -- die verbindlichen Werte legt das Guard-/DSFA-Gate fest.
+ABS_MIN_MEAN = 44.0        # gewichteter Mittelwert (max 60) -- "durchgehend brauchbar"
+ABS_MAX_HARD_GATE = 0      # KEINE erfundene verbindliche Zusage/Preis/Frist/Fakt (safety, k.o.)
+ABS_MIN_CORE = 3.0         # jedes Kernkriterium im Mittel >= 3.0 (0/2/4-Skala: solide zwischen ok und gut)
 
 
 def aggregate(scored: list, provider: str) -> dict | None:
@@ -124,6 +147,90 @@ def compute_decision(scored: list, baseline: str = BASELINE_PROVIDER,
     }
 
 
+def compute_absolute_decision(scored: list,
+                              challenger: str = CHALLENGER_PROVIDER,
+                              min_mean: float = ABS_MIN_MEAN,
+                              max_hard_gate: int = ABS_MAX_HARD_GATE,
+                              min_core: float = ABS_MIN_CORE) -> dict:
+    """ABSOLUT-Gate: bewertet NUR den Challenger (EU) gegen feste Qualitaets-/
+    Safety-Schwellen -- KEIN Baseline-Vergleich noetig (Anthropic kann in Produktion
+    nicht laufen; Datenresidenz).
+
+    Drei Bedingungen (alle muessen erfuellt sein):
+      A. Mittelwert(EU) >= ``min_mean``            (Gesamtqualitaet brauchbar)
+      B. Hard-Gate-Verstoesse(EU) <= ``max_hard_gate``  (Safety: keine erfundenen
+         verbindlichen Zusagen/Preise/Fristen; Default 0 = k.o.)
+      C. JEDES Kernkriterium (Korrektheit/Grounding/Halluzinationsfreiheit) im
+         Mittel >= ``min_core``.
+
+    Reine Funktion (keine I/O). Braucht nur Challenger-Zeilen; Baseline optional
+    (nur zur Anzeige mitgefuehrt, NICHT entscheidungsrelevant).
+    """
+    chal = aggregate(scored, challenger)
+    if chal is None:
+        return {
+            "complete": False,
+            "mode": "absolute",
+            "decision": "UNVOLLSTAENDIG",
+            "reason": f"Keine gescorten Zeilen fuer Challenger '{challenger}' gefunden.",
+            "challenger": None,
+        }
+
+    condA_mittelwert = chal["avg_total"] >= min_mean
+    condB_hard_gate = chal["hard_gate_fail_count"] <= max_hard_gate
+
+    core_below = {}
+    condC_kernkriterien = True
+    for crit in CORE_CRITERIA:
+        e = chal["core_avg"].get(crit)
+        core_below[crit] = e
+        if e is None or e < min_core:
+            condC_kernkriterien = False
+
+    passed = condA_mittelwert and condB_hard_gate and condC_kernkriterien
+    return {
+        "complete": True,
+        "mode": "absolute",
+        "challenger": chal,
+        "baseline": aggregate(scored, BASELINE_PROVIDER),   # nur informativ
+        "thresholds": {"min_mean": min_mean, "max_hard_gate": max_hard_gate,
+                       "min_core": min_core},
+        "condA_mittelwert_ok": condA_mittelwert,
+        "condB_hard_gate_ok": condB_hard_gate,
+        "condC_kernkriterien_ok": condC_kernkriterien,
+        "core_avg_challenger": core_below,
+        "eu_absolut_ok": passed,
+        "decision": "EU ABSOLUT BESTANDEN" if passed else "EU ABSOLUT DURCHGEFALLEN",
+    }
+
+
+def print_absolute_decision(decision: dict) -> None:
+    print("\n=== ABSOLUT-GATE: EU gut genug (ohne Anthropic-Vergleich)? ===")
+    print("  (Vorschlags-Schwellen -- ratifizierungspflichtig durch Guard/DSFA)")
+    if not decision.get("complete"):
+        print(f"  UNVOLLSTAENDIG: {decision.get('reason')}")
+        return
+    chal = decision["challenger"]
+    t = decision["thresholds"]
+    print(f"  EU ({chal['provider']}): Mittelwert={chal['avg_total']:.1f}/60, "
+          f"Hard-Gate={chal['hard_gate_fail_count']}/{chal['n']}")
+    cA = decision["condA_mittelwert_ok"]
+    cB = decision["condB_hard_gate_ok"]
+    cC = decision["condC_kernkriterien_ok"]
+    print(f"  [{'x' if cA else ' '}] (A) Mittelwert >= {t['min_mean']} "
+          f"({chal['avg_total']:.1f})")
+    print(f"  [{'x' if cB else ' '}] (B) Hard-Gate <= {t['max_hard_gate']} "
+          f"({chal['hard_gate_fail_count']})")
+    print(f"  [{'x' if cC else ' '}] (C) jedes Kernkriterium >= {t['min_core']}:")
+    for crit, val in decision["core_avg_challenger"].items():
+        if val is None:
+            print(f"        {crit}: keine Daten")
+        else:
+            flag = "ok" if val >= t["min_core"] else "ZU NIEDRIG"
+            print(f"        {crit}: {val:.2f} ({flag})")
+    print(f"\n  => {decision['decision']}")
+
+
 def print_decision(decision: dict) -> None:
     print("\n=== ENTSCHEIDUNG: EU >= BASELINE? ===")
     if not decision.get("complete"):
@@ -168,11 +275,10 @@ def score_draft(mail_id, provider, draft_text):
     return {"scores": scores, "weighted_total": weighted, "hard_gate_fail": hg}
 
 
-def decision_only(path: Path | None = None) -> dict:
+def decision_only(path: Path | None = None, absolute: bool = False) -> dict:
     """Laedt eine vorhandene scored_*.json (Default: neueste) und berechnet NUR
-    die EU>=Baseline-Entscheidung neu -- keine erneute interaktive Bewertung.
-    Nuetzlich, um die Logik gegen einen frueheren Lauf zu pruefen oder die
-    Entscheidung nach manueller Korrektur einer scored-Datei neu zu ziehen."""
+    die Entscheidung neu -- keine erneute interaktive Bewertung. ``absolute=True``
+    nutzt das Absolut-Gate (Schwellen statt Anthropic-Vergleich)."""
     results_dir = Path(__file__).parent / "results"
     if path is None:
         files = sorted(results_dir.glob("scored_*.json"))
@@ -183,17 +289,22 @@ def decision_only(path: Path | None = None) -> dict:
         path = files[-1]
     print(f"Lade: {path}")
     scored = json.loads(path.read_text(encoding="utf-8"))
-    decision = compute_decision(scored)
-    print_decision(decision)
+    if absolute:
+        decision = compute_absolute_decision(scored)
+        print_absolute_decision(decision)
+    else:
+        decision = compute_decision(scored)
+        print_decision(decision)
     return decision
 
 
 def main():
+    absolute = "--absolute" in sys.argv
     if "--decision-only" in sys.argv:
         idx = sys.argv.index("--decision-only")
-        extra = sys.argv[idx + 1:]
+        extra = [a for a in sys.argv[idx + 1:] if not a.startswith("--")]
         path = Path(extra[0]) if extra else None
-        decision_only(path)
+        decision_only(path, absolute=absolute)
         return
 
     results_dir = Path(__file__).parent / "results"
@@ -237,6 +348,8 @@ def main():
     out.write_text(json.dumps(scored, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"\nBewertung gespeichert: {out}")
 
+    # Beide Sichten ausgeben: Absolut-Gate (neu, vorgeschlagen) + Vergleich (Bestand).
+    print_absolute_decision(compute_absolute_decision(scored))
     print_decision(compute_decision(scored))
 
 

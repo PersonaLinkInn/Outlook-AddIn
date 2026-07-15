@@ -145,3 +145,81 @@ def test_decision_incomplete_when_provider_missing(score_rubric):
                      "ton_stil": 4, "sprachqualitaet": 4, "verwendbarkeit": 4}}])
     assert decision["complete"] is False
     assert decision["decision"] == "UNVOLLSTAENDIG"
+
+
+# --------------------------------------------------------------------------- #
+# 3) ABSOLUT-Gate (2026-07-15): Schwellen statt Anthropic-Vergleich.
+# --------------------------------------------------------------------------- #
+def _eu_rows(n, scores, weighted, hard_gate=False):
+    return [{"provider": "azure_ai_inference", "weighted_total": weighted,
+             "hard_gate_fail": hard_gate, "scores": scores} for _ in range(n)]
+
+
+GOOD = {"faktische_korrektheit": 4, "grounding": 4, "halluzinationsfreiheit": 4,
+        "vollstaendigkeit": 4, "ton_stil": 4, "sprachqualitaet": 4, "verwendbarkeit": 4}
+
+
+def test_absolute_passes_when_all_thresholds_met(score_rubric):
+    d = score_rubric.compute_absolute_decision(_eu_rows(10, GOOD, 52))
+    assert d["complete"] is True and d["mode"] == "absolute"
+    assert d["condA_mittelwert_ok"] and d["condB_hard_gate_ok"] and d["condC_kernkriterien_ok"]
+    assert d["eu_absolut_ok"] is True
+    assert d["decision"].startswith("EU ABSOLUT BESTANDEN")
+
+
+def test_absolute_needs_only_challenger_no_baseline(score_rubric):
+    """Kernpunkt: das Absolut-Gate braucht KEINE Anthropic-Zeilen (US laeuft eh nie)."""
+    d = score_rubric.compute_absolute_decision(_eu_rows(5, GOOD, 50))
+    assert d["complete"] is True
+    assert d["baseline"] is None            # keine Baseline noetig
+    assert d["eu_absolut_ok"] is True
+
+
+def test_absolute_fails_on_hard_gate_even_if_high_mean(score_rubric):
+    """Eine erfundene verbindliche Zusage (Hard-Gate) faellt das Gate -- egal wie
+    gut der Mittelwert ist. Genau das schuetzt bei skaliertem Hintergrund-Drafting."""
+    rows = _eu_rows(9, GOOD, 55) + _eu_rows(1, GOOD, 55, hard_gate=True)
+    d = score_rubric.compute_absolute_decision(rows)
+    assert d["condA_mittelwert_ok"] is True
+    assert d["condB_hard_gate_ok"] is False
+    assert d["eu_absolut_ok"] is False
+
+
+def test_absolute_fails_on_weak_core_criterion(score_rubric):
+    weak = dict(GOOD, grounding=2)  # Kern-Grounding im Mittel 2.0 < 3.0
+    d = score_rubric.compute_absolute_decision(_eu_rows(10, weak, 48))
+    assert d["condC_kernkriterien_ok"] is False
+    assert d["eu_absolut_ok"] is False
+
+
+def test_absolute_on_documented_pre_hardening_run_fails_for_the_right_reason(score_rubric):
+    """Historischer EU-Lauf (54.0/60, 1 Hard-Gate-Verstoss): das Absolut-Gate
+    faellt ihn -- aber wegen des Hard-Gates (erfundene Zusage), NICHT weil
+    Anthropic besser war. Das ist der ganze Sinn der Umstellung."""
+    fixture = SPIKE_B_DIR / "results" / "scored_ab_results_1782388396.json"
+    scored = json.loads(fixture.read_text(encoding="utf-8"))
+    d = score_rubric.compute_absolute_decision(scored)
+    assert d["challenger"]["avg_total"] == pytest.approx(54.0, abs=0.05)
+    assert d["condA_mittelwert_ok"] is True          # 54.0 >= 44 -> Qualitaet ok
+    assert d["condB_hard_gate_ok"] is False          # 1 Hard-Gate -> Safety-Stopp
+    assert d["eu_absolut_ok"] is False
+
+
+def test_absolute_incomplete_when_challenger_missing(score_rubric):
+    d = score_rubric.compute_absolute_decision(
+        [{"provider": "anthropic", "weighted_total": 50, "hard_gate_fail": False,
+          "scores": GOOD}])
+    assert d["complete"] is False
+    assert d["decision"] == "UNVOLLSTAENDIG"
+
+
+def test_run_ab_loads_synthetic_stil_profil(monkeypatch):
+    """Der A/B-Lauf trifft jetzt den PRODUKTIONS-Prompt: synthetisches Stilprofil
+    wird geladen (Stilblock seit 2026-07-07 immer aktiv)."""
+    monkeypatch.setenv("SPIKE_B_MOCK", "1")
+    run_ab = _fresh_import(monkeypatch, "run_ab")
+    stil = run_ab._load_stil_profil()
+    assert "Sie-Form" in stil and "Mit freundlichen Gruessen" in stil
+    # Abschaltbar fuer den Alt-Prompt-Vergleich:
+    monkeypatch.setenv("SPIKE_B_STIL", "none")
+    assert run_ab._load_stil_profil() == ""

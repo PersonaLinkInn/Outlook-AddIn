@@ -3,6 +3,21 @@
 **Stand:** 2026-07-07 · **Rolle:** Project-Coordinator · **Pilot-Integration LÄUFT (zentral bereitgestellt)**
 *Diese Datei zuerst lesen. Sie überlebt `/compact` und Session-Wechsel.*
 
+## 🟢 STAND 2026-07-15 — A/B-Gate reframed: Absolut-Gate statt „EU ≥ Anthropic"
+
+**Frage des Nutzers:** Ist das A/B-Scoring noch nötig, wo der Stil aus alten Mails kommt? **Antwort:** Ja —
+aber das Gate war falsch geframt. Die Rubrik misst zu ~2/60 Ton/Stil (das deckt das Stilprofil), der Rest ist
+Substanz/Safety (Grounding, Halluzination, **erfundene Zusagen/Preise/Fristen** = Hard-Gate). Das eigentliche
+Risiko bleibt und wird mit L2 (Hintergrund-Drafting) sogar wichtiger.
+**Umgesetzt:** `score_rubric.compute_absolute_decision` + `--absolute` — bewertet NUR den EU-Challenger gegen
+feste Schwellen (A Mittel≥44/60, B Hard-Gate=0 k.o., C jedes Kernkriterium≥3,0), **kein Anthropic-Vergleich**
+(US darf eh nie Produktion sein). `run_ab.py` lädt jetzt ein synthetisches **Stilprofil** (trifft den
+Produktions-Prompt) + `--challenger-only`/`SPIKE_B_CHALLENGER_ONLY` (EU-only, kein Anthropic-Key). Gegen den
+historischen Lauf fällt das Absolut-Gate korrekt durch — **wegen des Hard-Gates, nicht wegen Anthropic**.
+**Status:** Reframing + Schwellen sind **VORSCHLAG, ratifizierungspflichtig (Guard/DSFA)** —
+`docs/EU-Engine-Gate-Entscheidung.md` Nachtrag; T1 in der Pilot-Restliste aktualisiert. Nachweis: pytest
+**200/2** (7 neue Absolut-Gate-Tests), Mock-A/B EU-only grün. Vergleichsmodus bleibt erhalten.
+
 ## 🟢 STAND 2026-07-08 — Persistenz · kürzere Zusammenfassung · Direkt-Antwortfenster (3 Goals, supervidiert)
 
 Goal-Prompt: `docs/GOAL-PROMPT-Settings-Summary-DirectReply.md`. Supervidiert; disjunkte Arbeit an

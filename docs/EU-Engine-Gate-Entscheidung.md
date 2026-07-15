@@ -206,3 +206,37 @@ fällt die Sperre — **Dokument macht das ausdrücklich klar**, damit niemand W
 „EU ist scharf" verwechselt.
 
 Dokument: `docs/EU-Engine-Gate-Entscheidung.md` (neu angelegt).
+
+---
+
+## Nachtrag 2026-07-15 — VORSCHLAG: Absolut-Gate statt „EU ≥ Anthropic-Baseline"
+
+**Status: VORSCHLAG, ratifizierungspflichtig durch `security-compliance-guard` + DSB/DSFA.** Bis zur
+Ratifizierung bleibt die bestehende Sperre unverändert bestehen; das Absolut-Gate ist bereits als Werkzeug
+implementiert (`score_rubric.compute_absolute_decision`, `--absolute`), aber noch nicht das verbindliche Gate.
+
+**Begründung (warum der Vergleich das Falsche misst):**
+1. **Anthropic (US) darf wegen Datenresidenz nie Produktions-Engine sein.** Die Frage ist daher nicht „ist
+   EU so gut wie das US-Modell", sondern „ist EU **absolut gut genug**". Ein Gate, das EU durchfallen lässt,
+   weil Anthropic besser *formuliert*, blockiert den Piloten aus dem falschen Grund.
+2. **Das Stilprofil (seit 2026-07-07 immer im `/draft`-Prompt) deckt genau die Ton/Stil-Dimension**, in der
+   Anthropic im A/B vorne lag. Damit entfällt ein Hauptgrund für „EU < Baseline".
+3. Die bisherigen A/B-Daten (Lauf 2026-07-01) sind **ohne** Stilblock entstanden → nicht mehr der
+   Produktions-Prompt. Ein frischer Lauf muss den Stilblock enthalten (`run_ab.py` lädt jetzt ein
+   synthetisches Stilprofil; `--challenger-only` fährt EU-only ohne Anthropic-Key).
+
+**Das Absolut-Gate (3 Bedingungen am EU-Challenger, kein US-Vergleich):**
+- **(A) Mittelwert ≥ 44/60** — durchgehend brauchbare Gesamtqualität.
+- **(B) Hard-Gate = 0** — KEINE erfundene verbindliche Zusage/Preis/Frist/Fakt. *K.o.-Kriterium* und
+  das eigentliche Sicherheitsnetz, sobald L2 (Hintergrund-Entwürfe) skaliert.
+- **(C) jedes Kernkriterium (Korrektheit/Grounding/Halluzinationsfreiheit) ≥ 3,0** (0/2/4-Skala).
+
+Schwellen sind konservative Vorschläge (CLI-überschreibbar); die verbindlichen Werte legt das Gate fest.
+
+**Nachweis der Werkzeuge:** Gegen den historischen EU-Lauf (54,0/60, 1 Hard-Gate) fällt das Absolut-Gate
+korrekt durch — **wegen des Hard-Gates (erfundene Zusage), nicht wegen Anthropic** (A und C bestanden).
+Genau diese Trennung ist der Zweck. Tests: `tests/test_spike_b_harness.py` (7 neue Fälle).
+
+**Was der Mensch weiterhin tun muss (unverändert, DSFA-Nachweis):** einen frischen A/B-Lauf auf dem
+aktuellen Prompt scoren (`python tests/spike_b/score_rubric.py`, Rubrik 7 Kriterien) — nur schlanker, weil
+der Anthropic-Vergleich entfällt und das Stil-Kriterium nicht mehr das Zünglein an der Waage ist.

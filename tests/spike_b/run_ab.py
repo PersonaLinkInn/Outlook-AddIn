@@ -39,12 +39,32 @@ from engine.draft import analyze_and_draft
 
 MAILS_FILE = Path(__file__).parent / "test_mails.json"
 KB_FILE = Path(__file__).parent / "wissensbasis_sample.txt"
+STIL_FILE = Path(__file__).parent / "stil_profil_sample.txt"
 RESULTS_DIR = Path(__file__).parent / "results"
 RESULTS_DIR.mkdir(exist_ok=True)
 
 MOCK_MODE = "--mock" in sys.argv or os.environ.get("SPIKE_B_MOCK", "").strip().lower() in (
     "1", "true", "yes", "on",
 )
+
+# EU-only-Lauf fuers Absolut-Gate: nur den Challenger fahren (kein ANTHROPIC_API_KEY
+# noetig). Der Absolut-Vergleich braucht Anthropic ohnehin nicht.
+CHALLENGER_ONLY = "--challenger-only" in sys.argv or os.environ.get(
+    "SPIKE_B_CHALLENGER_ONLY", "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def _load_stil_profil() -> str:
+    """Synthetisches Stilprofil, damit der A/B-Lauf den PRODUKTIONS-Prompt trifft
+    (Stilblock ist seit 2026-07-07 immer aktiv). Env SPIKE_B_STIL ueberschreibt den
+    Pfad; leer/'none' -> ohne Stilprofil (alter Prompt-Stand)."""
+    override = os.environ.get("SPIKE_B_STIL", "").strip()
+    if override.lower() in ("none", "off", "0"):
+        return ""
+    path = Path(override) if override else STIL_FILE
+    try:
+        return path.read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
 
 
 def _install_mock_llm():
@@ -124,7 +144,7 @@ def make_cfg(provider: str) -> dict:
     raise ValueError(f"Unbekannter Provider: {provider}")
 
 
-def run_provider(provider: str, mails: list, knowledge: str) -> list:
+def run_provider(provider: str, mails: list, knowledge: str, stil_profil: str = "") -> list:
     cfg = make_cfg(provider)
     results = []
     for mail in mails:
@@ -136,6 +156,7 @@ def run_provider(provider: str, mails: list, knowledge: str) -> list:
                 sender=mail["von"],
                 subject=mail["betreff"],
                 body=mail["body"],
+                stil_profil=stil_profil,
             )
             results.append({
                 "id": mail["id"],
@@ -167,19 +188,23 @@ def main():
 
     mails = json.loads(MAILS_FILE.read_text(encoding="utf-8"))
     knowledge = KB_FILE.read_text(encoding="utf-8")
+    stil_profil = _load_stil_profil()
 
     print("=== Spike-B A/B Run ===")
     if MOCK_MODE:
         print("*** HEADLESS-MOCK-MODUS (SPIKE_B_MOCK/--mock): kein echter API-Call, "
               "kein Key noetig. Nur Pipeline-/Wiring-Nachweis, KEIN echtes A/B-Ergebnis. ***")
         _install_mock_llm()
-    print(f"Mails: {len(mails)} | Wissensbasis: {len(knowledge)} Zeichen")
+    providers = ["azure_ai_inference"] if CHALLENGER_ONLY else ["anthropic", "azure_ai_inference"]
+    print(f"Mails: {len(mails)} | Wissensbasis: {len(knowledge)} Zeichen | "
+          f"Stilprofil: {len(stil_profil)} Zeichen{' (aus)' if not stil_profil else ''} | "
+          f"Provider: {', '.join(providers)}")
     all_results = []
 
-    for provider in ["anthropic", "azure_ai_inference"]:
+    for provider in providers:
         print(f"\n--- Provider: {provider} ---")
         try:
-            results = run_provider(provider, mails, knowledge)
+            results = run_provider(provider, mails, knowledge, stil_profil)
             all_results.extend(results)
         except RuntimeError as e:
             print(f"  KONFIGURATIONSFEHLER: {e}", file=sys.stderr)

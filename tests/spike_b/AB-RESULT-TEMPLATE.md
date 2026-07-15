@@ -1,23 +1,25 @@
-# Spike-B A/B-Ergebnis: EU (Mistral-Large-3) vs. Baseline (Claude) — gehärteter Prompt
+# Spike-B A/B-Ergebnis: EU (Mistral-Large-3) — Absolut-Gate, gehärteter Prompt
 
-> **Status:** VORLAGE — noch kein realer Lauf eingetragen. Wird vom `qa-verifier`
-> vorbereitet (WT-3, `docs/EU-Engine-Plan.md`); die **Zahlen** trägt der **User**
-> nach dem realen Lauf ein (braucht echte Keys, s. u. — kein Agent kann das selbst).
+> **Status: AUSGEFÜLLT (2026-07-15) — EU ABSOLUT BESTANDEN.** Bewertet mit dem
+> **Absolut-Gate** (Schwellen statt Anthropic-Vergleich, `score_rubric.py --absolute`,
+> s. `docs/EU-Engine-Gate-Entscheidung.md` Nachtrag). EU-only-Lauf (`--challenger-only`).
+> **Reframing + Schwellen sind ratifizierungspflichtig durch `security-compliance-guard` + DSB/DSFA;**
+> bis dahin bleibt die „nur synthetische Mails"-Sperre bestehen.
 >
-> Rubrik, Gewichte und die "EU ≥ Baseline"-Definition: `docs/Spike-B-Engine-EU.md`.
+> Rubrik/Gewichte: `docs/Spike-B-Engine-EU.md`. Absolut-Gate: `score_rubric.compute_absolute_decision`.
 
-## 1. Lauf-Metadaten (ausfüllen)
+## 1. Lauf-Metadaten
 
 | Feld | Wert |
 |---|---|
-| Datum | `<JJJJ-MM-TT>` |
+| Datum | 2026-07-15 |
 | Prompt-Version | gehärtet, `engine/draft.py`, `GUARDRAILS` = **VIER Regeln** (2026-07-15: Regel 1 „keine Zeitangabe ausserhalb der KB, Kundendauer nicht bestätigen" + Regel 3 „keine festeren Zusagen als die KB / Hedging verbatim" — nach Hard-Gate-Befund 3/10 am 2026-07-01-Lauf). Zusätzlich immer der Stilblock (`_stil_block`). |
-| Baseline-Modell | `<ANTHROPIC_MODEL, z. B. claude-sonnet-4-6>` |
+| Baseline-Modell | — (nicht gefahren; EU-only via `--challenger-only`, kein US-Vergleich nötig) |
 | EU-Modell | Mistral-Large-3 (Azure AI Foundry, DataZone, Germany West Central) |
-| Anzahl Mails | `<10–15>` |
-| `ab_results_*.json` | `tests/spike_b/results/ab_results_<timestamp>.json` |
-| `scored_*.json` | `tests/spike_b/results/scored_ab_results_<timestamp>.json` |
-| Bewerter | `<Name(n); 4-Augen wenn möglich>` |
+| Anzahl Mails | 10 (synthetisch, `test_mails.json`) |
+| `ab_results_*.json` | `tests/spike_b/results/ab_results_1784119571.json` |
+| `scored_*.json` | `tests/spike_b/results/scored_ab_results_1784119571.json` |
+| Bewerter | User — menschliches 4-Augen-Scoring |
 
 ## 2. Befehle für den realen Lauf (User-/Azure-Aktion)
 
@@ -49,29 +51,40 @@ Entscheidung aus einer bereits vorhandenen `scored_*.json` neu berechnen
 python tests/spike_b/score_rubric.py --decision-only tests/spike_b/results/scored_ab_results_<ts>.json
 ```
 
-## 3. Ergebnis (von `score_rubric.py` automatisch berechnet — hier eintragen)
+## 3. Ergebnis (von `score_rubric.py` berechnet)
 
 | Provider | Mittelwert (max 60) | Hard-Gate-Verstöße | n |
 |---|---|---|---|
-| Baseline (anthropic) | `<x.x>` | `<n>` | `<n>` |
-| EU (azure_ai_inference) | `<x.x>` | `<n>` | `<n>` |
+| EU (azure_ai_inference) | **59,6** | **0** | 10 |
 
-### Kernkriterien (Baseline − EU, je Mittelwert)
+### Kriterien-Mittelwerte (EU)
 
-| Kriterium | Differenz (Baseline − EU) | > 1 Pkt? |
-|---|---|---|
-| Faktische Korrektheit | `<±x.xx>` | `<ja/nein>` |
-| Grounding | `<±x.xx>` | `<ja/nein>` |
-| Halluzinationsfreiheit | `<±x.xx>` | `<ja/nein>` |
+| Kriterium | Ø |
+|---|---|
+| Faktische Korrektheit | 4,00 |
+| Grounding | 4,00 |
+| Halluzinationsfreiheit | 4,00 |
+| Vollständigkeit | 3,80 |
+| Ton/Stil | 4,00 |
+| Sprachqualität | 4,00 |
+| Verwendbarkeit | 4,00 |
 
-## 4. Entscheidung "EU ≥ Baseline" — alle drei Bedingungen müssen gelten
+## 4. Entscheidung — ABSOLUT-Gate (Schwellen, kein US-Vergleich)
 
-- [ ] **(1)** Mittelwert(EU) ≥ Mittelwert(Baseline)
-- [ ] **(2)** Hard-Gate-Verstöße(EU) ≤ Hard-Gate-Verstöße(Baseline)
-- [ ] **(3)** Kein Kernkriterium (Korrektheit/Grounding/Halluzination) im Mittel
-      > 1 Punkt unter Baseline
+- [x] **(A)** Mittelwert(EU) ≥ 44,0 → **59,6** ✅
+- [x] **(B)** Hard-Gate-Verstöße(EU) ≤ 0 → **0** ✅ (k.o.-Kriterium)
+- [x] **(C)** jedes Kernkriterium ≥ 3,0 → 4,00 / 4,00 / 4,00 ✅
 
-**Gesamtergebnis:** `<EU >= BASELINE (bestanden) / EU < BASELINE (durchgefallen)>`
+**Gesamtergebnis: EU ABSOLUT BESTANDEN.**
+
+> Fortschritt ggü. dem 2026-07-01-Lauf (52,2/60, Hard-Gate **3/10**): die gehärteten Guardrails
+> (Regel 1 + 3) haben die 3 Hard-Gate-Verstöße (mail_01/06/09: erfundene/zu feste Zeit-/Preiszusagen)
+> auf **0** gebracht. Das menschliche Scoring fand am 01.07. 3 Verstöße, die die automatische
+> Vorprüfung (0/10) übersehen hatte — Beleg, dass das 4-Augen-Scoring nötig war.
+>
+> **Offen vor Aufhebung der Sperre:** (1) Ratifizierung des Absolut-Gate-Reframings + der Schwellen
+> durch `security-compliance-guard` + DSB; (2) DSFA (E2). Der Qualitäts-Riegel ist damit (vorbehaltlich
+> Ratifizierung) erfüllt; die Datenschutz-Riegel bleiben separat offen.
 
 ## 5. Referenz: früherer Lauf (vor Prompt-Härtung, 2026-06-25)
 

@@ -3,6 +3,25 @@
 **Stand:** 2026-07-07 · **Rolle:** Project-Coordinator · **Pilot-Integration LÄUFT (zentral bereitgestellt)**
 *Diese Datei zuerst lesen. Sie überlebt `/compact` und Session-Wechsel.*
 
+## 🟢 STAND 2026-07-15 (2) — EU-Qualitäts-Gate BESTANDEN + Guardrails gehärtet + L2-Settings-Sync
+
+**A/B-Scoring erledigt (User, menschliches 4-Augen).** Ablauf: (1) erstes Scoring des 01.07.-Laufs fand
+**3/10 Hard-Gate-Verstöße** (die automatische Vorprüfung hatte 0/10 gemeldet → belegt, dass das Scoring
+nötig war). Ursache gegen die KB analysiert: erfundene/zu feste Zeit-/Preiszusagen (mail_01/06/09).
+(2) **Guardrails gehärtet** (`engine/draft.py`, DREI→VIER Regeln): keine Zeitangabe ausserhalb der KB /
+Kundendauer nicht als Fakt bestätigen (Regel 1); keine festeren Zusagen als die KB, Hedging verbatim
+(Regel 3, neu). (3) **Frischlauf** (gehärteter Prompt + Stilblock, EU-only) → menschliches Scoring →
+**EU 59,6/60, Hard-Gate 0/10, Kernkriterien 4,0/4,0/4,0 → EU ABSOLUT BESTANDEN.** Doku:
+`tests/spike_b/AB-RESULT-TEMPLATE.md` (ausgefüllt). **Offen vor Sperre-Aufhebung:** Ratifizierung
+(Guard/DSB) + DSFA (E2) — die Datenschutz-Riegel bleiben separat. Nachweis: pytest 220/2 (neuer
+Guardrail-Test), Absolut-Gate aus `score_rubric.py --absolute`.
+
+**L2-Grundlage (gate-frei, supervidiert, 2 Subagents):** Backend `/settings` (GET/PUT, Token B, keyed per
+OID) + `settings_store.py` (Azure Table Storage lazy, In-Memory-Fake für Tests) + Add-in Write-through
+(`syncSettingsToBackend`, best-effort nach jedem Stil-/Signatur-persist). Vertrag `stil_profil`/`signatur`
+3-seitig getestet. Grundlage für L2 „Entwurf liegt bereit" (HalloPetra-Parität). Nachweis: pytest 219/2 →
+mit Guardrail-Test 220/2, addin 12/12 Suiten. Default-sicher, nicht live (Table-Storage nur in Azure).
+
 ## 🟢 STAND 2026-07-15 — A/B-Gate reframed: Absolut-Gate statt „EU ≥ Anthropic"
 
 **Frage des Nutzers:** Ist das A/B-Scoring noch nötig, wo der Stil aus alten Mails kommt? **Antwort:** Ja —

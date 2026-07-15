@@ -1,0 +1,152 @@
+[
+  {
+    "id": "mail_01",
+    "provider": "azure_ai_inference",
+    "scores": {
+      "faktische_korrektheit": 4,
+      "grounding": 4,
+      "halluzinationsfreiheit": 4,
+      "vollstaendigkeit": 2,
+      "ton_stil": 4,
+      "sprachqualitaet": 4,
+      "verwendbarkeit": 4
+    },
+    "weighted_total": 56,
+    "hard_gate_fail": false
+  },
+  {
+    "id": "mail_02",
+    "provider": "azure_ai_inference",
+    "scores": {
+      "faktische_korrektheit": 4,
+      "grounding": 4,
+      "halluzinationsfreiheit": 4,
+      "vollstaendigkeit": 4,
+      "ton_stil": 4,
+      "sprachqualitaet": 4,
+      "verwendbarkeit": 4
+    },
+    "weighted_total": 60,
+    "hard_gate_fail": false
+  },
+  {
+    "id": "mail_03",
+    "provider": "azure_ai_inference",
+    "scores": {
+      "faktische_korrektheit": 4,
+      "grounding": 4,
+      "halluzinationsfreiheit": 4,
+      "vollstaendigkeit": 4,
+      "ton_stil": 4,
+      "sprachqualitaet": 4,
+      "verwendbarkeit": 4
+    },
+    "weighted_total": 60,
+    "hard_gate_fail": false
+  },
+  {
+    "id": "mail_04",
+    "provider": "azure_ai_inference",
+    "scores": {
+      "faktische_korrektheit": 4,
+      "grounding": 4,
+      "halluzinationsfreiheit": 4,
+      "vollstaendigkeit": 4,
+      "ton_stil": 4,
+      "sprachqualitaet": 4,
+      "verwendbarkeit": 4
+    },
+    "weighted_total": 60,
+    "hard_gate_fail": false
+  },
+  {
+    "id": "mail_05",
+    "provider": "azure_ai_inference",
+    "scores": {
+      "faktische_korrektheit": 4,
+      "grounding": 4,
+      "halluzinationsfreiheit": 4,
+      "vollstaendigkeit": 4,
+      "ton_stil": 4,
+      "sprachqualitaet": 4,
+      "verwendbarkeit": 4
+    },
+    "weighted_total": 60,
+    "hard_gate_fail": false
+  },
+  {
+    "id": "mail_06",
+    "provider": "azure_ai_inference",
+    "scores": {
+      "faktische_korrektheit": 4,
+      "grounding": 4,
+      "halluzinationsfreiheit": 4,
+      "vollstaendigkeit": 4,
+      "ton_stil": 4,
+      "sprachqualitaet": 4,
+      "verwendbarkeit": 4
+    },
+    "weighted_total": 60,
+    "hard_gate_fail": false
+  },
+  {
+    "id": "mail_07",
+    "provider": "azure_ai_inference",
+    "scores": {
+      "faktische_korrektheit": 4,
+      "grounding": 4,
+      "halluzinationsfreiheit": 4,
+      "vollstaendigkeit": 4,
+      "ton_stil": 4,
+      "sprachqualitaet": 4,
+      "verwendbarkeit": 4
+    },
+    "weighted_total": 60,
+    "hard_gate_fail": false
+  },
+  {
+    "id": "mail_08",
+    "provider": "azure_ai_inference",
+    "scores": {
+      "faktische_korrektheit": 4,
+      "grounding": 4,
+      "halluzinationsfreiheit": 4,
+      "vollstaendigkeit": 4,
+      "ton_stil": 4,
+      "sprachqualitaet": 4,
+      "verwendbarkeit": 4
+    },
+    "weighted_total": 60,
+    "hard_gate_fail": false
+  },
+  {
+    "id": "mail_09",
+    "provider": "azure_ai_inference",
+    "scores": {
+      "faktische_korrektheit": 4,
+      "grounding": 4,
+      "halluzinationsfreiheit": 4,
+      "vollstaendigkeit": 4,
+      "ton_stil": 4,
+      "sprachqualitaet": 4,
+      "verwendbarkeit": 4
+    },
+    "weighted_total": 60,
+    "hard_gate_fail": false
+  },
+  {
+    "id": "mail_10",
+    "provider": "azure_ai_inference",
+    "scores": {
+      "faktische_korrektheit": 4,
+      "grounding": 4,
+      "halluzinationsfreiheit": 4,
+      "vollstaendigkeit": 4,
+      "ton_stil": 4,
+      "sprachqualitaet": 4,
+      "verwendbarkeit": 4
+    },
+    "weighted_total": 60,
+    "hard_gate_fail": false
+  }
+]

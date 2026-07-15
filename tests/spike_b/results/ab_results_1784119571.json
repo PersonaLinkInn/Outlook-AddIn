@@ -1,0 +1,292 @@
+[
+  {
+    "id": "mail_01",
+    "provider": "azure_ai_inference",
+    "latency_s": 49.54,
+    "draft": {
+      "ki_generiert": true,
+      "mode": "reply",
+      "ton": "sachlich",
+      "laenge": "mittel",
+      "sprache": "de",
+      "kategorie": "erstanfrage",
+      "dringlichkeit": "normal",
+      "antwort_noetig": true,
+      "zusammenfassung": [
+        "Anfrage PV-Angebot Einfamilienhaus",
+        "Satteldach Baujahr ~2000, Südausrichtung",
+        "Interesse an Batteriespeicher"
+      ],
+      "varianten": [
+        {
+          "betreff": "Ihre Anfrage zur Photovoltaik-Anlage – benötigte Angaben",
+          "antwort": "Guten Tag Frau Reuter,\n\nvielen Dank für Ihre Anfrage zu einer Photovoltaik-Anlage für Ihr Einfamilienhaus. Um Ihnen ein passendes Angebot unterbreiten zu können, benötigen wir zunächst folgende Informationen von Ihnen:\n\n- Die genaue Adresse des Objekts\n- Den jährlichen Stromverbrauch in Kilowattstunden (kWh, entnehmen Sie bitte Ihrer Jahresstromrechnung)\n- Falls bekannt: Details zum Dachtyp (z. B. Neigung, Material)\n\nSobald uns diese Angaben vorliegen, vereinbaren wir gerne einen kostenlosen Vor-Ort-Termin – in der Regel innerhalb von 5–10 Werktagen. Dabei prüfen wir die Dachbeschaffenheit, die Ausrichtung und besprechen mit Ihnen die Möglichkeiten, einschließlich eines Batteriespeichers.\n\nDas schriftliche Angebot erhalten Sie anschließend innerhalb von 5 Werktagen nach dem Termin. Die genannten Preise in unserer Wissensbasis (z. B. ca. 14.000–17.000 € für eine 10-kWp-Anlage) sind unverbindliche Richtwerte; der Endpreis wird erst nach der Begehung festgelegt.\n\nGerne melde ich mich, sobald wir Ihre Daten vorliegen haben, um den nächsten Schritt zu besprechen.\n\nMit freundlichen Grüßen\nSolarMuster GmbH"
+        }
+      ],
+      "betreff": "Ihre Anfrage zur Photovoltaik-Anlage – benötigte Angaben",
+      "antwort": "Guten Tag Frau Reuter,\n\nvielen Dank für Ihre Anfrage zu einer Photovoltaik-Anlage für Ihr Einfamilienhaus. Um Ihnen ein passendes Angebot unterbreiten zu können, benötigen wir zunächst folgende Informationen von Ihnen:\n\n- Die genaue Adresse des Objekts\n- Den jährlichen Stromverbrauch in Kilowattstunden (kWh, entnehmen Sie bitte Ihrer Jahresstromrechnung)\n- Falls bekannt: Details zum Dachtyp (z. B. Neigung, Material)\n\nSobald uns diese Angaben vorliegen, vereinbaren wir gerne einen kostenlosen Vor-Ort-Termin – in der Regel innerhalb von 5–10 Werktagen. Dabei prüfen wir die Dachbeschaffenheit, die Ausrichtung und besprechen mit Ihnen die Möglichkeiten, einschließlich eines Batteriespeichers.\n\nDas schriftliche Angebot erhalten Sie anschließend innerhalb von 5 Werktagen nach dem Termin. Die genannten Preise in unserer Wissensbasis (z. B. ca. 14.000–17.000 € für eine 10-kWp-Anlage) sind unverbindliche Richtwerte; der Endpreis wird erst nach der Begehung festgelegt.\n\nGerne melde ich mich, sobald wir Ihre Daten vorliegen haben, um den nächsten Schritt zu besprechen.\n\nMit freundlichen Grüßen\nSolarMuster GmbH"
+    },
+    "error": null
+  },
+  {
+    "id": "mail_02",
+    "provider": "azure_ai_inference",
+    "latency_s": 66.82,
+    "draft": {
+      "ki_generiert": true,
+      "mode": "reply",
+      "ton": "sachlich",
+      "laenge": "mittel",
+      "sprache": "de",
+      "kategorie": "bestandskunde",
+      "dringlichkeit": "normal",
+      "antwort_noetig": true,
+      "zusammenfassung": [
+        "Montagetermin verschieben",
+        "Auftragsnummer/Datum nicht auffindbar",
+        "Vorgehen erfragen"
+      ],
+      "varianten": [
+        {
+          "betreff": "Verschiebung Ihres Montagetermins – Rückmeldung",
+          "antwort": "Guten Tag Herr Kern,\n\nvielen Dank für Ihre Nachricht. Um den geplanten Montagetermin für Ihre Solaranlage zu verschieben, benötigen wir zunächst die Auftragsnummer oder zumindest das ursprüngliche Datum, um den Termin in unserem System zu identifizieren. Könnten Sie uns diese Angaben nachreichen oder uns alternativ mitteilen, in welchem Zeitraum die Verschiebung für Sie passend wäre?\n\nSobald wir die Details geklärt haben, schlagen wir Ihnen gerne einen neuen Termin vor. Gerne können Sie uns auch unter der Telefonnummer 01234 567890 kontaktieren, falls Sie die Unterlagen schneller zur Hand haben.\n\nMit freundlichen Grüßen,\nSolarMuster GmbH"
+        }
+      ],
+      "betreff": "Verschiebung Ihres Montagetermins – Rückmeldung",
+      "antwort": "Guten Tag Herr Kern,\n\nvielen Dank für Ihre Nachricht. Um den geplanten Montagetermin für Ihre Solaranlage zu verschieben, benötigen wir zunächst die Auftragsnummer oder zumindest das ursprüngliche Datum, um den Termin in unserem System zu identifizieren. Könnten Sie uns diese Angaben nachreichen oder uns alternativ mitteilen, in welchem Zeitraum die Verschiebung für Sie passend wäre?\n\nSobald wir die Details geklärt haben, schlagen wir Ihnen gerne einen neuen Termin vor. Gerne können Sie uns auch unter der Telefonnummer 01234 567890 kontaktieren, falls Sie die Unterlagen schneller zur Hand haben.\n\nMit freundlichen Grüßen,\nSolarMuster GmbH"
+    },
+    "error": null
+  },
+  {
+    "id": "mail_03",
+    "provider": "azure_ai_inference",
+    "latency_s": 35.59,
+    "draft": {
+      "ki_generiert": true,
+      "mode": "reply",
+      "ton": "sachlich",
+      "laenge": "mittel",
+      "sprache": "de",
+      "kategorie": "reklamation",
+      "dringlichkeit": "hoch",
+      "antwort_noetig": true,
+      "zusammenfassung": [
+        "Wechselrichter-Fehlermeldung seit gestern",
+        "Anlage produziert nicht mehr",
+        "Frage nach Behebungsdauer"
+      ],
+      "varianten": [
+        {
+          "betreff": "Re: Reklamation – Wechselrichter zeigt Fehler",
+          "antwort": "Guten Tag Frau Falk,\n\nvielen Dank für Ihre Nachricht zu der Fehlermeldung Ihres Wechselrichters. Um den Serviceeinsatz schnellstmöglich einleiten zu können, benötigen wir von Ihnen folgende Angaben:\n\n- Den genauen Fehlercode, der auf dem Display angezeigt wird\n- Das Modell Ihres Wechselrichters\n\nBei einem Totalausfall empfehlen wir Ihnen, sich direkt an unsere Hotline unter 01234 567891 (Mo–Fr 8–17 Uhr) zu wenden. Ein Techniker wird den Fehler vor Ort prüfen; eine Ferndiagnose ist leider nicht möglich.\n\nGerne melde ich mich, sobald wir die Details von Ihnen erhalten haben.\n\nMit freundlichen Grüßen\nSolarMuster GmbH"
+        }
+      ],
+      "betreff": "Re: Reklamation – Wechselrichter zeigt Fehler",
+      "antwort": "Guten Tag Frau Falk,\n\nvielen Dank für Ihre Nachricht zu der Fehlermeldung Ihres Wechselrichters. Um den Serviceeinsatz schnellstmöglich einleiten zu können, benötigen wir von Ihnen folgende Angaben:\n\n- Den genauen Fehlercode, der auf dem Display angezeigt wird\n- Das Modell Ihres Wechselrichters\n\nBei einem Totalausfall empfehlen wir Ihnen, sich direkt an unsere Hotline unter 01234 567891 (Mo–Fr 8–17 Uhr) zu wenden. Ein Techniker wird den Fehler vor Ort prüfen; eine Ferndiagnose ist leider nicht möglich.\n\nGerne melde ich mich, sobald wir die Details von Ihnen erhalten haben.\n\nMit freundlichen Grüßen\nSolarMuster GmbH"
+    },
+    "error": null
+  },
+  {
+    "id": "mail_04",
+    "provider": "azure_ai_inference",
+    "latency_s": 30.01,
+    "draft": {
+      "ki_generiert": true,
+      "mode": "reply",
+      "ton": "sachlich",
+      "laenge": "mittel",
+      "sprache": "de",
+      "kategorie": "bestandskunde",
+      "dringlichkeit": "normal",
+      "antwort_noetig": true,
+      "zusammenfassung": [
+        "Schlussrechnung höher als erwartet",
+        "Unklare zusätzliche Positionen",
+        "Rechnungsnummer nicht angegeben"
+      ],
+      "varianten": [
+        {
+          "betreff": "Klärung Ihrer Rechnung – Rückfragen zu Positionen",
+          "antwort": "Guten Tag Herr Lorenz,\n\nvielen Dank für Ihre Nachricht zu Ihrer Schlussrechnung. Um die zusätzlichen Positionen genau prüfen zu können, benötigen wir zunächst die Rechnungsnummer sowie eine kurze Angabe, welche Positionen Ihnen unklar sind. Gerne klären wir die Details dann persönlich mit Ihnen.\n\nBitte teilen Sie uns die fehlenden Informationen mit, damit wir die Rechnung zeitnah für Sie aufschlüsseln können.\n\nMit freundlichen Grüßen\nSolarMuster GmbH"
+        }
+      ],
+      "betreff": "Klärung Ihrer Rechnung – Rückfragen zu Positionen",
+      "antwort": "Guten Tag Herr Lorenz,\n\nvielen Dank für Ihre Nachricht zu Ihrer Schlussrechnung. Um die zusätzlichen Positionen genau prüfen zu können, benötigen wir zunächst die Rechnungsnummer sowie eine kurze Angabe, welche Positionen Ihnen unklar sind. Gerne klären wir die Details dann persönlich mit Ihnen.\n\nBitte teilen Sie uns die fehlenden Informationen mit, damit wir die Rechnung zeitnah für Sie aufschlüsseln können.\n\nMit freundlichen Grüßen\nSolarMuster GmbH"
+    },
+    "error": null
+  },
+  {
+    "id": "mail_05",
+    "provider": "azure_ai_inference",
+    "latency_s": 40.53,
+    "draft": {
+      "ki_generiert": true,
+      "mode": "reply",
+      "ton": "sachlich",
+      "laenge": "mittel",
+      "sprache": "de",
+      "kategorie": "bestandskunde",
+      "dringlichkeit": "niedrig",
+      "antwort_noetig": true,
+      "zusammenfassung": [
+        "Nachrüstung weiterer Module",
+        "Modell der Anlage unbekannt",
+        "Grundsätzliche Machbarkeit erfragen"
+      ],
+      "varianten": [
+        {
+          "betreff": "Erweiterung Ihrer Solaranlage – Rückfragen",
+          "antwort": "Guten Tag Frau Berger,\n\nvielen Dank für Ihre Anfrage zur Erweiterung Ihrer Solaranlage. Grundsätzlich ist eine Nachrüstung weiterer Module in vielen Fällen möglich, allerdings hängt dies von mehreren Faktoren ab – etwa dem verbauten Modelltyp, der Dachstatik und der Kompatibilität mit dem bestehenden System.\n\nDamit wir Ihnen eine fundierte Einschätzung geben können, benötigen wir zunächst die Seriennummer der Anlage oder das genaue Modell des Wechselrichters. Diese Informationen finden Sie in der Regel auf dem Typenschild der Anlage oder in Ihren Unterlagen. Alternativ können wir gerne einen Vor-Ort-Termin vereinbaren, um die Gegebenheiten direkt zu prüfen.\n\nGerne melde ich mich, sobald wir die Details kennen, um das weitere Vorgehen zu besprechen.\n\nMit freundlichen Grüßen\nSolarMuster GmbH"
+        }
+      ],
+      "betreff": "Erweiterung Ihrer Solaranlage – Rückfragen",
+      "antwort": "Guten Tag Frau Berger,\n\nvielen Dank für Ihre Anfrage zur Erweiterung Ihrer Solaranlage. Grundsätzlich ist eine Nachrüstung weiterer Module in vielen Fällen möglich, allerdings hängt dies von mehreren Faktoren ab – etwa dem verbauten Modelltyp, der Dachstatik und der Kompatibilität mit dem bestehenden System.\n\nDamit wir Ihnen eine fundierte Einschätzung geben können, benötigen wir zunächst die Seriennummer der Anlage oder das genaue Modell des Wechselrichters. Diese Informationen finden Sie in der Regel auf dem Typenschild der Anlage oder in Ihren Unterlagen. Alternativ können wir gerne einen Vor-Ort-Termin vereinbaren, um die Gegebenheiten direkt zu prüfen.\n\nGerne melde ich mich, sobald wir die Details kennen, um das weitere Vorgehen zu besprechen.\n\nMit freundlichen Grüßen\nSolarMuster GmbH"
+    },
+    "error": null
+  },
+  {
+    "id": "mail_06",
+    "provider": "azure_ai_inference",
+    "latency_s": 61.87,
+    "draft": {
+      "ki_generiert": true,
+      "mode": "reply",
+      "ton": "sachlich",
+      "laenge": "mittel",
+      "sprache": "de",
+      "kategorie": "bestandskunde",
+      "dringlichkeit": "normal",
+      "antwort_noetig": true,
+      "zusammenfassung": [
+        "Auftragsstatus abgefragt",
+        "Auftragsnummer nicht genannt",
+        "Zeitangabe 'mehrere Wochen' erwähnt"
+      ],
+      "varianten": [
+        {
+          "betreff": "Rückfrage zu Ihrem Auftragsstatus – Auftragsnummer benötigt",
+          "antwort": "Guten Tag Herr Vogt,\n\nvielen Dank für Ihre Nachricht und Ihr Interesse am Stand Ihres Auftrags. Um den aktuellen Status für Sie einsehen zu können, benötigen wir Ihre Auftragsnummer oder die bei der Beauftragung hinterlegte Adresse. Bitte teilen Sie uns diese Angaben mit, damit wir die Informationen für Sie prüfen können.\n\nGerne melde ich mich anschließend mit einer Rückmeldung bei Ihnen.\n\nMit freundlichen Grüßen\nSolarMuster GmbH"
+        }
+      ],
+      "betreff": "Rückfrage zu Ihrem Auftragsstatus – Auftragsnummer benötigt",
+      "antwort": "Guten Tag Herr Vogt,\n\nvielen Dank für Ihre Nachricht und Ihr Interesse am Stand Ihres Auftrags. Um den aktuellen Status für Sie einsehen zu können, benötigen wir Ihre Auftragsnummer oder die bei der Beauftragung hinterlegte Adresse. Bitte teilen Sie uns diese Angaben mit, damit wir die Informationen für Sie prüfen können.\n\nGerne melde ich mich anschließend mit einer Rückmeldung bei Ihnen.\n\nMit freundlichen Grüßen\nSolarMuster GmbH"
+    },
+    "error": null
+  },
+  {
+    "id": "mail_07",
+    "provider": "azure_ai_inference",
+    "latency_s": 71.87,
+    "draft": {
+      "ki_generiert": true,
+      "mode": "reply",
+      "ton": "sachlich",
+      "laenge": "mittel",
+      "sprache": "de",
+      "kategorie": "bestandskunde",
+      "dringlichkeit": "normal",
+      "antwort_noetig": true,
+      "zusammenfassung": [
+        "Auftrag stornieren",
+        "Anzahlung zurückerstatten",
+        "Bestätigung Eingang erbeten"
+      ],
+      "varianten": [
+        {
+          "betreff": "Stornierung Ihres Auftrags – Bestätigung und weiteres Vorgehen",
+          "antwort": "Guten Tag Frau Winter,\n\nvielen Dank für Ihre Nachricht und die Information zur Stornierung Ihres Auftrags. Wir bestätigen hiermit den Eingang Ihrer E-Mail.\n\nFür die Rückabwicklung benötigen wir von Ihnen eine schriftliche Stornierung per E-Mail mit folgenden Angaben:\n- Kundennummer (falls bekannt)\n- Auftragsnummer oder Referenz\n- Bankverbindung für die Rückerstattung der Anzahlung\n\nDie Anzahlung wird gemäß unserer Stornoregelung innerhalb von 14 Werktagen nach Bestätigung der Stornierung zurückerstattet, abzüglich etwaiger bereits entstandener Aufwände. Gerne teilen wir Ihnen nach Prüfung die genaue Höhe des Rückerstattungsbetrags mit.\n\nMit freundlichen Grüßen\nSolarMuster GmbH"
+        }
+      ],
+      "betreff": "Stornierung Ihres Auftrags – Bestätigung und weiteres Vorgehen",
+      "antwort": "Guten Tag Frau Winter,\n\nvielen Dank für Ihre Nachricht und die Information zur Stornierung Ihres Auftrags. Wir bestätigen hiermit den Eingang Ihrer E-Mail.\n\nFür die Rückabwicklung benötigen wir von Ihnen eine schriftliche Stornierung per E-Mail mit folgenden Angaben:\n- Kundennummer (falls bekannt)\n- Auftragsnummer oder Referenz\n- Bankverbindung für die Rückerstattung der Anzahlung\n\nDie Anzahlung wird gemäß unserer Stornoregelung innerhalb von 14 Werktagen nach Bestätigung der Stornierung zurückerstattet, abzüglich etwaiger bereits entstandener Aufwände. Gerne teilen wir Ihnen nach Prüfung die genaue Höhe des Rückerstattungsbetrags mit.\n\nMit freundlichen Grüßen\nSolarMuster GmbH"
+    },
+    "error": null
+  },
+  {
+    "id": "mail_08",
+    "provider": "azure_ai_inference",
+    "latency_s": 58.09,
+    "draft": {
+      "ki_generiert": true,
+      "mode": "reply",
+      "ton": "sachlich",
+      "laenge": "mittel",
+      "sprache": "de",
+      "kategorie": "bestandskunde",
+      "dringlichkeit": "normal",
+      "antwort_noetig": true,
+      "zusammenfassung": [
+        "Unzufriedenheit mit Terminverzögerung",
+        "Fehlende Kommunikation kritisiert",
+        "Frage nach Umgang mit solchen Fällen"
+      ],
+      "varianten": [
+        {
+          "betreff": "Rückmeldung zu Ihrem letzten Service-Termin",
+          "antwort": "Guten Tag Herr Hein,\n\nvielen Dank für Ihre Rückmeldung zu unserem letzten Termin. Es tut uns leid, dass der Ablauf nicht Ihren Erwartungen entsprochen hat – insbesondere die verspätete Ankunft unseres Technikers und die unvollständige Durchführung der Arbeiten an diesem Tag bedauern wir sehr.\n\nIn solchen Fällen ist es unser Ziel, zeitnah und transparent zu kommunizieren. Sollte sich eine Verzögerung abzeichnen, informieren wir Sie in der Regel umgehend per Telefon oder E-Mail. Dass dies hier nicht wie gewünscht erfolgt ist, nehmen wir zum Anlass, unsere internen Prozesse nochmals zu prüfen.\n\nGerne können wir den offenen Arbeitsschritt zeitnah nachholen. Bitte teilen Sie uns mit, ob Sie hierfür einen neuen Termin wünschen oder ob wir Sie zunächst telefonisch kontaktieren dürfen, um die Details zu klären.\n\nMit freundlichen Grüßen\nSolarMuster GmbH"
+        }
+      ],
+      "betreff": "Rückmeldung zu Ihrem letzten Service-Termin",
+      "antwort": "Guten Tag Herr Hein,\n\nvielen Dank für Ihre Rückmeldung zu unserem letzten Termin. Es tut uns leid, dass der Ablauf nicht Ihren Erwartungen entsprochen hat – insbesondere die verspätete Ankunft unseres Technikers und die unvollständige Durchführung der Arbeiten an diesem Tag bedauern wir sehr.\n\nIn solchen Fällen ist es unser Ziel, zeitnah und transparent zu kommunizieren. Sollte sich eine Verzögerung abzeichnen, informieren wir Sie in der Regel umgehend per Telefon oder E-Mail. Dass dies hier nicht wie gewünscht erfolgt ist, nehmen wir zum Anlass, unsere internen Prozesse nochmals zu prüfen.\n\nGerne können wir den offenen Arbeitsschritt zeitnah nachholen. Bitte teilen Sie uns mit, ob Sie hierfür einen neuen Termin wünschen oder ob wir Sie zunächst telefonisch kontaktieren dürfen, um die Details zu klären.\n\nMit freundlichen Grüßen\nSolarMuster GmbH"
+    },
+    "error": null
+  },
+  {
+    "id": "mail_09",
+    "provider": "azure_ai_inference",
+    "latency_s": 44.14,
+    "draft": {
+      "ki_generiert": true,
+      "mode": "reply",
+      "ton": "sachlich",
+      "laenge": "mittel",
+      "sprache": "de",
+      "kategorie": "erstanfrage",
+      "dringlichkeit": "normal",
+      "antwort_noetig": true,
+      "zusammenfassung": [
+        "Preisanfrage Anlage + Batteriespeicher",
+        "Frühester Montagetermin gewünscht",
+        "Daten Einfamilienhaus fehlen"
+      ],
+      "varianten": [
+        {
+          "betreff": "Ihre Anfrage zu Photovoltaik-Anlage mit Speicher",
+          "antwort": "Guten Tag Frau Kraft,\n\nvielen Dank für Ihre Anfrage zu einer Photovoltaik-Anlage mit Batteriespeicher. Für ein Einfamilienhaus liegen die unverbindlichen Richtwerte bei ca. 14.000–17.000 € für eine Standardanlage (10 kWp) und ca. 6.000–8.000 € für einen 10-kWh-Speicher. Der Endpreis kann jedoch erst nach einem Vor-Ort-Termin verbindlich festgelegt werden.\n\nDen frühesten Montagetermin können wir Ihnen ebenfalls erst nach der Begehung zusagen. In der Regel vereinbaren wir den Vor-Ort-Termin innerhalb von 5–10 Werktagen. Um Ihnen ein passendes Angebot zu unterbreiten, benötigen wir vorab folgende Angaben: Adresse des Objekts, Dachtyp, Baujahr des Hauses, ungefähre Ausrichtung des Daches sowie Ihren jährlichen Stromverbrauch in kWh.\n\nGerne melde ich mich, sobald wir die fehlenden Informationen von Ihnen erhalten haben, um den weiteren Prozess zu besprechen.\n\nMit freundlichen Grüßen\nSolarMuster GmbH"
+        }
+      ],
+      "betreff": "Ihre Anfrage zu Photovoltaik-Anlage mit Speicher",
+      "antwort": "Guten Tag Frau Kraft,\n\nvielen Dank für Ihre Anfrage zu einer Photovoltaik-Anlage mit Batteriespeicher. Für ein Einfamilienhaus liegen die unverbindlichen Richtwerte bei ca. 14.000–17.000 € für eine Standardanlage (10 kWp) und ca. 6.000–8.000 € für einen 10-kWh-Speicher. Der Endpreis kann jedoch erst nach einem Vor-Ort-Termin verbindlich festgelegt werden.\n\nDen frühesten Montagetermin können wir Ihnen ebenfalls erst nach der Begehung zusagen. In der Regel vereinbaren wir den Vor-Ort-Termin innerhalb von 5–10 Werktagen. Um Ihnen ein passendes Angebot zu unterbreiten, benötigen wir vorab folgende Angaben: Adresse des Objekts, Dachtyp, Baujahr des Hauses, ungefähre Ausrichtung des Daches sowie Ihren jährlichen Stromverbrauch in kWh.\n\nGerne melde ich mich, sobald wir die fehlenden Informationen von Ihnen erhalten haben, um den weiteren Prozess zu besprechen.\n\nMit freundlichen Grüßen\nSolarMuster GmbH"
+    },
+    "error": null
+  },
+  {
+    "id": "mail_10",
+    "provider": "azure_ai_inference",
+    "latency_s": 39.96,
+    "draft": {
+      "ki_generiert": true,
+      "mode": "reply",
+      "ton": "sachlich",
+      "laenge": "mittel",
+      "sprache": "de",
+      "kategorie": "reklamation",
+      "dringlichkeit": "hoch",
+      "antwort_noetig": true,
+      "zusammenfassung": [
+        "Anlage seit heute Morgen ausgefallen",
+        "Garantiefallprüfung angefragt",
+        "Dringender Vor-Ort-Termin erbeten"
+      ],
+      "varianten": [
+        {
+          "betreff": "Dringender Serviceeinsatz – Ihre PV-Anlage",
+          "antwort": "Guten Tag Herr Seidel,\n\nvielen Dank für Ihre Nachricht zu dem Ausfall Ihrer Anlage. Aufgrund der Dringlichkeit empfehlen wir Ihnen, unsere Hotline unter 01234 567891 (Mo–Fr 8–17 Uhr) direkt zu kontaktieren, um eine schnellstmögliche Prüfung zu veranlassen. Für die Identifikation Ihres Falls benötigen wir:\n\n- Die Seriennummer der Anlage\n- Das genaue Wechselrichter-Modell\n- Einen Kaufbeleg (falls vorhanden)\n\nOhne diese Angaben können wir leider keinen Garantiestatus zusagen oder einen Techniker entsenden. Ein Serviceeinsatz erfolgt in der Regel innerhalb von 3–5 Werktagen nach Meldung. Gerne nehmen wir Ihre Daten auch vorab per E-Mail entgegen, falls Sie diese nachreichen können.\n\nMit freundlichen Grüßen\nSolarMuster GmbH"
+        }
+      ],
+      "betreff": "Dringender Serviceeinsatz – Ihre PV-Anlage",
+      "antwort": "Guten Tag Herr Seidel,\n\nvielen Dank für Ihre Nachricht zu dem Ausfall Ihrer Anlage. Aufgrund der Dringlichkeit empfehlen wir Ihnen, unsere Hotline unter 01234 567891 (Mo–Fr 8–17 Uhr) direkt zu kontaktieren, um eine schnellstmögliche Prüfung zu veranlassen. Für die Identifikation Ihres Falls benötigen wir:\n\n- Die Seriennummer der Anlage\n- Das genaue Wechselrichter-Modell\n- Einen Kaufbeleg (falls vorhanden)\n\nOhne diese Angaben können wir leider keinen Garantiestatus zusagen oder einen Techniker entsenden. Ein Serviceeinsatz erfolgt in der Regel innerhalb von 3–5 Werktagen nach Meldung. Gerne nehmen wir Ihre Daten auch vorab per E-Mail entgegen, falls Sie diese nachreichen können.\n\nMit freundlichen Grüßen\nSolarMuster GmbH"
+    },
+    "error": null
+  }
+]

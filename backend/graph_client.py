@@ -63,6 +63,25 @@ class GraphClient(Protocol):
         (Lost-Update-Schutz gegen parallele manuelle Kategorien)."""
         ...
 
+    # --- L2 "Entwurf liegt bereit" (gated) --------------------------------- #
+    def create_reply_draft(self, user_id: str, message_id: str) -> str:
+        """Legt via Graph ``POST /messages/{id}/createReply`` einen Antwort-
+        Entwurf am Thread an (Entwuerfe-Ordner, mit Zitat/conversationId) und
+        gibt dessen ``id`` zurueck. KEIN Versand -- nur ein Draft."""
+        ...
+
+    def update_draft_body(self, user_id: str, draft_id: str,
+                          html_body: str) -> None:
+        """Setzt den Body des Entwurfs (PATCH ``/messages/{draftId}`` mit
+        contentType=HTML). Der KI-Text ersetzt den leeren createReply-Body."""
+        ...
+
+    def thread_has_ai_draft(self, user_id: str, conversation_id: str) -> bool:
+        """Idempotenz-Hilfe: True, wenn am Thread (conversationId) bereits ein
+        Entwurf existiert (unser frueherer KI-Entwurf ODER eine bereits vom
+        Nutzer begonnene Antwort) -> dann KEINEN Zweit-Entwurf anlegen."""
+        ...
+
 
 # --------------------------------------------------------------------------- #
 # Echte App-only-Implementierung (Deploy-gated, in Tests NIE instanziiert)
@@ -157,3 +176,37 @@ class AppOnlyGraphClient:
         headers = {"If-Match": etag} if etag else None
         self._request("PATCH", url, {"categories": list(categories)},
                       headers=headers)
+
+    # --- L2 "Entwurf liegt bereit" (gated) --------------------------------- #
+    def create_reply_draft(self, user_id: str, message_id: str) -> str:
+        """POST /messages/{id}/createReply -> Antwort-Entwurf am Thread. Graph
+        legt den Draft im Entwuerfe-Ordner an (inkl. Zitat + conversationId) und
+        liefert die Draft-Ressource zurueck; wir geben nur deren ``id`` weiter.
+        KEIN Versand (No-Auto-Send bleibt gewahrt)."""
+        url = (f"{GRAPH_BASE}/users/{urllib.parse.quote(user_id)}"
+               f"/messages/{urllib.parse.quote(message_id)}/createReply")
+        # Leerer Body -> Graph erzeugt den Reply-Rahmen (Zitat); wir PATCHen
+        # danach den KI-Text via update_draft_body.
+        m = self._request("POST", url, {})
+        return str(m.get("id", "") or "")
+
+    def update_draft_body(self, user_id: str, draft_id: str,
+                          html_body: str) -> None:
+        """PATCH des Entwurfs-Body (contentType=HTML). Ersetzt den leeren
+        createReply-Body durch den KI-Text (server-seitig als HTML gewrappt)."""
+        url = (f"{GRAPH_BASE}/users/{urllib.parse.quote(user_id)}"
+               f"/messages/{urllib.parse.quote(draft_id)}")
+        self._request("PATCH", url,
+                      {"body": {"contentType": "HTML", "content": html_body}})
+
+    def thread_has_ai_draft(self, user_id: str, conversation_id: str) -> bool:
+        """True, wenn am Thread bereits ein Entwurf haengt (isDraft eq true im
+        conversationId). Verhindert Doppel-Entwuerfe/Ueberschreiben einer bereits
+        vom Nutzer begonnenen Antwort. Body wird NICHT gelesen ($select=id)."""
+        if not conversation_id:
+            return False
+        flt = (f"conversationId eq '{conversation_id}' and isDraft eq true")
+        url = (f"{GRAPH_BASE}/users/{urllib.parse.quote(user_id)}/messages"
+               f"?$filter={urllib.parse.quote(flt)}&$select=id&$top=1")
+        data = self._request("GET", url)
+        return bool(data.get("value"))

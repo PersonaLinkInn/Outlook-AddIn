@@ -17,6 +17,7 @@ Schluessel kommen ueber ``cfg``/Env (siehe llm.py).
 """
 from .llm import llm_complete
 from .rag import retrieve_context
+from .signature import append_signature
 from ._util import (LAENGE_HINWEIS, LAENGE_WERTE, MODE_WERTE, TON_HINWEIS,
                     TON_WERTE, clamp_varianten, normalize_option,
                     parse_json_block, sprach_hinweis)
@@ -257,3 +258,41 @@ def analyze_and_draft(cfg, knowledge, sender, subject, body,
     result["betreff"] = var_list[0]["betreff"]
     result["antwort"] = var_list[0]["antwort"]
     return result
+
+
+# ---------------------------------------------------------------------------
+# L2 "Entwurf liegt bereit" -- gate-freier, offline-testbarer Kern (2026-07-15)
+# ---------------------------------------------------------------------------
+def build_reply_draft(cfg, knowledge, mail_von, mail_betreff, mail_body,
+                      stil_profil="", signatur="", sprache="de"):
+    """PURE Kernlogik fuer den server-seitigen Antwort-Entwurf (L2).
+
+    Erzeugt aus einer eingehenden Mail + den server-seitig gespiegelten
+    Nutzer-Einstellungen (Stilprofil + Signatur, aus settings_store) einen
+    Antwort-Entwurf. Wiederverwendung statt Duplikation: ruft ``analyze_and_draft``
+    im ``reply``-Modus mit den GEHAERTETEN Guardrails auf und haengt die Signatur
+    server-seitig verbatim an (``engine.signature.append_signature``, idempotent).
+
+    ``signatur_vorhanden=bool(signatur)`` unterdrueckt den KI-eigenen Abschluss
+    (kein Doppel-Gruss), genau wie im Client-Pfad. KEIN Auto-Versand: die
+    Rueckgabe ist ein reiner Datentraeger; das Anhaengen an den Outlook-Thread
+    und die menschliche Freigabe (Send-Klick) passieren ausserhalb.
+
+    Rueckgabe (dict): {betreff, antwort, antwort_noetig, kategorie,
+    dringlichkeit, ki_generiert}. ``antwort`` enthaelt die angehaengte Signatur.
+    """
+    result = analyze_and_draft(
+        cfg, knowledge, mail_von, mail_betreff, mail_body,
+        mode="reply", sprache=sprache,
+        stil_profil=stil_profil,
+        signatur_vorhanden=bool(signatur),
+    )
+    antwort = append_signature(result.get("antwort", ""), signatur)
+    return {
+        "ki_generiert": True,
+        "betreff": result.get("betreff", ""),
+        "antwort": antwort,
+        "antwort_noetig": bool(result.get("antwort_noetig", True)),
+        "kategorie": result.get("kategorie", "sonstiges"),
+        "dringlichkeit": result.get("dringlichkeit", "normal"),
+    }

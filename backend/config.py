@@ -102,6 +102,14 @@ class Settings:
     # Kategorie setzen). Default AUS: der Webhook macht dann NUR Handshake +
     # clientState-Pruefung + 202, verarbeitet aber nicht (Deploy/Consent-gated).
     notifications_processing_enabled: bool = False   # Env NOTIFICATIONS_PROCESSING_ENABLED
+    # Scharfschalten der L2-Hintergrund-Entwuerfe ("Entwurf liegt bereit":
+    # Graph-Load -> Triage -> analyze_and_draft + Signatur -> createReply-Draft
+    # -> Kategorie "KI - Entwurf bereit"). EIGENES Gate, Default AUS -- unabhaengig
+    # von der Auto-Kategorisierung und NICHT scharfgeschaltet. Der Kern
+    # (engine.build_reply_draft / backend.draftprep.prepare_reply_draft) ist ohne
+    # dieses Flag offline testbar; erst das gated Verdrahten in den Worker
+    # (+ Admin-Consent Mail.ReadWrite + Deploy) schaltet es scharf.
+    draft_preparation_enabled: bool = False          # Env DRAFT_PREPARATION_ENABLED
 
     # --- Auth (graph/Token-Contract.md Sec.2) ---
     tenant_id: str = PILOT_TENANT_ID
@@ -343,6 +351,7 @@ def load_settings() -> Settings:
         notification_client_state_secret_name=_env("NOTIFICATION_CLIENT_STATE_SECRET_NAME"),
         notification_client_state_env=_env("NOTIFICATION_CLIENT_STATE"),
         notifications_processing_enabled=_env_bool("NOTIFICATIONS_PROCESSING_ENABLED", False),
+        draft_preparation_enabled=_env_bool("DRAFT_PREPARATION_ENABLED", False),
         # Auth (Fund #2) -- beide Env-Namen werden akzeptiert:
         tenant_id=tenant_id,
         backend_app_id=_env("BACKEND_APP_ID"),

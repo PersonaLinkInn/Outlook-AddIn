@@ -316,10 +316,19 @@ def main():
     print(f"Lade: {latest}")
     data = json.loads(latest.read_text(encoding="utf-8"))
 
+    # Fuer das Absolut-Gate zaehlt NUR der EU-Challenger -> nur diesen bewerten
+    # (halbiert die manuelle Tipparbeit). Anthropic weglassen via --challenger-only.
+    challenger_only = "--challenger-only" in sys.argv or absolute
+    providers_to_score = (["azure_ai_inference"] if challenger_only
+                          else ["anthropic", "azure_ai_inference"])
+    if challenger_only:
+        print("*** NUR EU-Challenger wird bewertet (Absolut-Gate; kein "
+              "Anthropic-Vergleich). ***")
+
     scored = []
     mail_ids = list(dict.fromkeys(r["id"] for r in data))
     for mid in mail_ids:
-        for provider in ["anthropic", "azure_ai_inference"]:
+        for provider in providers_to_score:
             row = next(
                 (r for r in data if r["id"] == mid and r["provider"] == provider),
                 None,
@@ -336,7 +345,7 @@ def main():
             scored.append({"id": mid, "provider": provider, **result})
 
     print("\n=== AGGREGAT ===")
-    for provider in ["anthropic", "azure_ai_inference"]:
+    for provider in providers_to_score:
         rows = [r for r in scored if r["provider"] == provider]
         if not rows:
             continue
@@ -348,9 +357,10 @@ def main():
     out.write_text(json.dumps(scored, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"\nBewertung gespeichert: {out}")
 
-    # Beide Sichten ausgeben: Absolut-Gate (neu, vorgeschlagen) + Vergleich (Bestand).
+    # Absolut-Gate immer ausgeben; Vergleich nur, wenn beide Provider bewertet wurden.
     print_absolute_decision(compute_absolute_decision(scored))
-    print_decision(compute_decision(scored))
+    if not challenger_only:
+        print_decision(compute_decision(scored))
 
 
 if __name__ == "__main__":

@@ -3,7 +3,25 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- Content-Security-Policy (Defense-in-Depth, 2026-08-25): zweite Verteidigungs-
+       linie hinter dem (lueckenlosen) escapeHtml des Mail-Render-Pfads.
+       * script-src: im PROD-Build strikt (KEIN 'unsafe-inline' -> injizierte
+         Inline-Skripte werden blockiert); im DEV-Build erlaubt die EJS-Bedingung
+         'unsafe-inline' fuer den Dev-Backend-Override unten.
+         WICHTIG (2026-09-05): Deshalb steht in dieser Datei KEINE Anwendungslogik
+         mehr als Inline-<script> -- Branding, Settings-Overlay und Panel-Glue sind
+         nach taskpane.ts gewandert. Als Inline-Block war das im Prod-Build still
+         blockiert (Zahnrad ohne Funktion, Branding wurde nie angewendet).
+       * connect-src: nur Graph/Login/Backend -> selbst bei einer Luecke koennen
+         Mail-Inhalte/Tokens NICHT an fremde Hosts exfiltriert werden (Kern-Daten-
+         schutz). style-src 'self' deckt pl-tokens.css / pl-components.css ab;
+         'unsafe-inline' bleibt fuer die wenigen style="display:none"-Attribute.
+       HINWEIS: In einem echten Outlook-Client smoke-testen (Office.js/MSAL). -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'<% if (htmlWebpackPlugin.options.isDev) { %> 'unsafe-inline'<% } %> https://appsforoffice.microsoft.com https://alcdn.msauth.net https://*.msauth.net https://*.msftauth.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://graph.microsoft.com https://login.microsoftonline.com https://*.msauth.net https://*.msftauth.net https://*.azurewebsites.net https://*.web.core.windows.net; frame-src https://login.microsoftonline.com https://outlook.office.com https://outlook.office365.com; object-src 'none'; base-uri 'none'" />
   <title>EmailAssistant – KI-Antwort</title>
+  <link rel="stylesheet" href="pl-tokens.css" />
+  <link rel="stylesheet" href="pl-components.css" />
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
   <% if (htmlWebpackPlugin.options.isDev) { %>
   <script>
@@ -18,469 +36,206 @@
     globalThis.__EMAILASSISTANT_BACKEND_APP_ID__ = '7a7936e4-a82c-4798-9cf4-47c81b0cc3dd';
   </script>
   <% } %>
-  <style>
-    /* ===================================================================== *
-     * EmailAssistant Task Pane — Fluent/Office Design System
-     * Aufklappbare "Fenster" (native <details>) · 4/8/12/16 Raster
-     * Segoe UI · Office-Akzent #0078D4 · Light + Dark · WCAG-AA · Fokus-States
-     * ===================================================================== */
-    :root {
-      --accent: #0078d4; --accent-hover: #106ebe; --accent-pressed: #005a9e; --on-accent: #ffffff;
-      --bg: #ffffff; --surface: #ffffff; --surface-alt: #f3f2f1;
-      --text: #201f1e; --text-2: #5b5957; --text-3: #8a8886;
-      --border: #e1dfdd; --border-2: #d2d0ce; --border-strong: #c8c6c4;
-      --success: #0e7a0b; --success-text: #ffffff;
-      --danger: #c50f1f; --danger-bg: #fdecee; --danger-border: #f1bcc1;
-      --ki-bg: #fff4ce; --ki-border: #f2c94c; --ki-text: #6a4c00; --ki-dot: #c8920a;
-      --focus: #0078d4;
-      --r: 2px; --r-lg: 2px;
-      --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px;
-      --shadow: none;
-      --chevron: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8'><path d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%235b5957' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>");
-    }
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --accent: #3aa0f3; --accent-hover: #54acf5; --accent-pressed: #2b8ad6; --on-accent: #06243c;
-        --bg: #201f1e; --surface: #201f1e; --surface-alt: #2c2b2a;
-        --text: #f3f2f1; --text-2: #c5c3c1; --text-3: #a19f9d;
-        --border: #3b3a39; --border-2: #484644; --border-strong: #5a5856;
-        --success: #5ec154; --success-text: #06230a;
-        --danger: #f1707b; --danger-bg: #3a1418; --danger-border: #7a2630;
-        --ki-bg: #3a2f0c; --ki-border: #7a6314; --ki-text: #ffdf8e; --ki-dot: #e8b730;
-        --focus: #7cc0ff;
-        --shadow: none;
-        --chevron: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8'><path d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%23c5c3c1' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>");
-      }
-    }
-
-    * { box-sizing: border-box; }
-    html, body { height: 100%; }
-    body {
-      font-family: 'Segoe UI', -apple-system, system-ui, Tahoma, Geneva, Verdana, sans-serif;
-      margin: 0; background: var(--bg); color: var(--text);
-      font-size: 13px; line-height: 1.45; -webkit-font-smoothing: antialiased;
-    }
-
-    .app { display: flex; flex-direction: column; min-height: 100%; }
-
-    /* ---- Header (sticky) ---- */
-    .app-header {
-      position: sticky; top: 0; z-index: 5;
-      display: flex; align-items: center; justify-content: space-between; gap: var(--s2);
-      padding: var(--s3) var(--s4);
-      background: var(--surface); border-bottom: 1px solid var(--border);
-    }
-    .brand { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1 1 auto; }
-    .brand-mark {
-      flex: none; width: 44px; height: 44px; border-radius: var(--r-lg);
-      background: #ffffff; overflow: hidden;
-      display: grid; place-items: center;
-    }
-    .brand-mark img { width: 100%; height: 100%; object-fit: contain; display: block; }
-    .brand-text { min-width: 0; flex: 1 1 auto; }
-    .brand-company { font-size: 15px; font-weight: 700; margin: 0; color: var(--text); line-height: 1.2; max-width: none; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    .brand-product { font-size: 11.5px; font-weight: 600; letter-spacing: .3px; color: var(--text-2); margin: 2px 0 0; }
-    .header-actions { display: flex; align-items: center; gap: var(--s2); flex: none; }
-    .ki-active {
-      display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
-      font-size: 11px; font-weight: 700; line-height: 1;
-      color: var(--ki-text); background: var(--ki-bg); border: 1px solid var(--ki-border);
-      border-radius: 999px; padding: 4px 9px 4px 8px;
-    }
-    .ki-active-dot {
-      width: 7px; height: 7px; border-radius: 50%; background: var(--ki-dot); flex: none;
-      box-shadow: 0 0 0 3px rgba(200,146,10,.22);
-    }
-    .icon-btn { background: transparent; border: 1px solid transparent; color: var(--text-2); width: 30px; height: 30px; padding: 0; border-radius: var(--r); font-size: 15px; line-height: 1; display: grid; place-items: center; cursor: pointer; }
-    .icon-btn:hover { background: var(--surface-alt); color: var(--text); }
-    .icon-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-    .field-full { display: flex; flex-direction: column; gap: 5px; font-size: 11px; font-weight: 600; color: var(--text-2); }
-    .field-full input[type=text], .field-full input[type=url] { font-family: inherit; font-size: 13px; font-weight: 400; color: var(--text); background: var(--surface); padding: 7px 9px; border: 1px solid var(--border-strong); border-radius: var(--r); }
-    .field-full input[type=file] { font-family: inherit; font-size: 12px; color: var(--text-2); }
-    .field-full input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; border-color: var(--accent); }
-    .subtitle { font-size: 11.5px; color: var(--text-2); margin: 1px 0 0; }
-    .subtitle.compact { margin: 0; }
-    .surface-pill {
-      flex: none; font-size: 11px; color: var(--text-2);
-      background: var(--surface-alt); border: 1px solid var(--border);
-      padding: 2px 9px; border-radius: 999px; white-space: nowrap;
-    }
-    .surface-pill:empty { display: none; }
-
-    /* ---- Body / aufklappbare Panels (flach, Outlook-artig) ---- */
-    .app-body { flex: 1 1 auto; padding: 0; display: flex; flex-direction: column; gap: 0; }
-
-    .panel {
-      background: transparent; border: 0; border-bottom: 1px solid var(--border); border-radius: 0;
-      box-shadow: none; overflow: visible;
-    }
-    /* Anzeige-Reihenfolge in der schmalen Pane: Zusammenfassung → KI-Antwort →
-       Entwurf & Freigabe → Aufgaben. "Entwurf & Freigabe" ist bis zur Generierung
-       ausgeblendet (JS blendet es ein, sobald ein Entwurf/Varianten vorliegen). */
-    #requirementWarning { order: 0; }
-    #panelSummary { order: 1; }
-    #panelDraft   { order: 2; }
-    #panelResult  { order: 3; }
-    #panelTasks   { order: 4; }
-    #panelResult[hidden] { display: none; }
-    summary.panel-head {
-      list-style: none; cursor: pointer; user-select: none;
-      display: flex; align-items: center; justify-content: space-between; gap: var(--s2);
-      padding: var(--s3) var(--s4);
-      font-size: 12px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--text);
-    }
-    summary.panel-head::-webkit-details-marker { display: none; }
-    summary.panel-head::after {
-      content: ""; width: 12px; height: 8px; flex: none;
-      background: var(--chevron) no-repeat center; background-size: 12px 8px;
-      transition: transform .18s ease;
-    }
-    details[open] > summary.panel-head::after { transform: rotate(180deg); }
-    summary.panel-head:hover { background: var(--surface-alt); }
-    summary.panel-head:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-    .panel-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    .panel-title .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex: none; }
-    .panel-body { padding: 0 var(--s4) var(--s3); display: flex; flex-direction: column; gap: var(--s2); }
-    .panel-body > .subtitle { margin: 0 0 2px; }
-
-    .muted { color: var(--text-2); }
-
-    /* ---- Form controls ---- */
-    .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2) var(--s3); }
-    .field { display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 600; color: var(--text-2); }
-    select {
-      width: 100%; appearance: none; -webkit-appearance: none;
-      font-family: inherit; font-size: 13px; font-weight: 400; color: var(--text);
-      background-color: var(--surface);
-      background-image: var(--chevron); background-repeat: no-repeat;
-      background-position: right 9px center; background-size: 11px;
-      padding: 7px 28px 7px 9px;
-      border: 1px solid var(--border-strong); border-radius: var(--r); cursor: pointer;
-    }
-    select:hover { border-color: var(--text-3); }
-    select:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; border-color: var(--accent); }
-
-    /* ---- Buttons (base = primary, Office accent) ---- */
-    button {
-      font-family: inherit; font-size: 13px; font-weight: 600;
-      background: var(--accent); color: var(--on-accent);
-      border: 1px solid transparent; border-radius: var(--r);
-      padding: 8px 14px; cursor: pointer; transition: background .12s ease, border-color .12s ease;
-    }
-    button:hover { background: var(--accent-hover); }
-    button:active { background: var(--accent-pressed); }
-    button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-    button:disabled { background: var(--border-strong); color: var(--surface); cursor: not-allowed; }
-    button.secondary { background: var(--surface); color: var(--accent); border-color: var(--border-strong); }
-    button.secondary:hover { background: var(--surface-alt); border-color: var(--accent); }
-    button.secondary:disabled { color: var(--text-3); background: var(--surface); border-color: var(--border); }
-    button.approve { background: var(--success); color: var(--success-text); }
-    button.approve:hover { filter: brightness(1.06); background: var(--success); }
-    .btn-block { display: block; width: 100%; }
-    .btn-row { display: flex; flex-wrap: wrap; gap: var(--s2); }
-    .btn-row button { flex: 1 1 auto; }
-    .btn-ghost { background: transparent; color: var(--text-2); border-color: var(--border); font-weight: 500; }
-    .btn-ghost:hover { background: var(--surface-alt); color: var(--text); }
-    /* Hero-Aktion: großer KI-Antwort-Button + Zahnrad */
-    .generate-row { display: flex; gap: var(--s2); align-items: stretch; }
-    .btn-hero { flex: 1 1 auto; font-size: 15px; font-weight: 700; padding: 14px 16px; border-radius: var(--r-lg); display: flex; align-items: center; justify-content: center; gap: 8px; }
-    .icon-btn-lg { flex: none; width: 50px; background: var(--surface); color: var(--text-2); border: 1px solid var(--border-strong); border-radius: var(--r-lg); font-size: 19px; line-height: 1; display: grid; place-items: center; cursor: pointer; }
-    .icon-btn-lg:hover { background: var(--surface-alt); color: var(--text); border-color: var(--accent); }
-    .icon-btn-lg:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-    .icon-btn-lg[aria-expanded="true"] { background: var(--surface-alt); color: var(--accent); border-color: var(--accent); }
-    .gen-settings { margin-top: var(--s3); padding-top: var(--s3); border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: var(--s3); }
-    .gen-settings[hidden] { display: none; }
-    .gen-settings-title { font-size: 11px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--text-2); margin: 0; }
-    /* Hero-Freigabe: groß & schnell sichtbar */
-    .approve-hero { width: 100%; font-size: 15px; font-weight: 700; padding: 13px 16px; border-radius: var(--r-lg); }
-    .approval-actions { display: flex; flex-direction: column; gap: var(--s2); }
-    /* Zusammenfassungs-Sektion (oben, automatisch) */
-    .summary-hint {
-      display: flex; align-items: center; gap: 9px; font-size: 12px; color: var(--text-2);
-      background: transparent; border: 0; border-left: 3px solid var(--border-strong); border-radius: 0; padding: 8px 0 8px 11px;
-    }
-    .summary-hint .spin {
-      width: 14px; height: 14px; flex: none; border-radius: 50%;
-      border: 2px solid var(--border-strong); border-top-color: var(--accent); animation: ea-spin .8s linear infinite;
-    }
-    .summary-hint[hidden] { display: none; }
-    /* legacy .row (von render-Helfern erzeugt) */
-    .row { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
-    .row button { flex: 1 1 auto; }
-
-    /* ---- KI-Pflicht-Badge (EU AI Act) — DEUTLICH sichtbar ---- */
-    .ki-badge {
-      display: inline-flex; align-items: center; gap: 7px;
-      background: var(--ki-bg); border: 1px solid var(--ki-border); color: var(--ki-text);
-      padding: 5px 11px 5px 10px; border-radius: var(--r); font-size: 12px; font-weight: 700; line-height: 1.2;
-    }
-    .ki-badge::before {
-      content: ""; width: 8px; height: 8px; border-radius: 50%;
-      background: var(--ki-dot); flex: none; box-shadow: 0 0 0 3px rgba(200,146,10,.22);
-    }
-    /* Dezenter flacher Inhalts-Marker (pro KI-Ausgabe) */
-    .ki-mark {
-      display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
-      font-size: 10.5px; font-weight: 700; letter-spacing: .3px; text-transform: uppercase;
-      color: var(--ki-text);
-    }
-    .ki-mark::before {
-      content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ki-dot); flex: none;
-    }
-
-    /* ---- Kategorie-/Dringlichkeits-Badge ---- */
-    .badge-row { display: flex; flex-wrap: wrap; gap: var(--s2); }
-    .badge-row:empty { display: none; }
-    .cat-badge {
-      display: inline-flex; align-items: center; gap: 6px;
-      background: var(--surface-alt); border: 1px solid var(--border-strong); color: var(--text-2);
-      padding: 4px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
-    }
-    .cat-badge.urgent { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger); }
-
-    /* ---- Empty states ---- */
-    .empty-state {
-      border: 1px dashed var(--border-2); border-radius: 0;
-      padding: var(--s4) var(--s3); text-align: center; color: var(--text-2);
-    }
-    .empty-state p { margin: 0; }
-    .empty-state p + p { margin-top: 6px; font-size: 12px; }
-
-    /* ---- Varianten als Karten ---- */
-    .variant-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--s2); }
-    .variant-list li { margin: 0; }
-    .variant-btn {
-      display: block; width: 100%; text-align: left; font-weight: 500;
-      background: transparent; color: var(--text);
-      border: 1px solid var(--border-strong); border-radius: var(--r);
-      padding: 10px var(--s3); cursor: pointer; transition: border-color .12s ease, background .12s ease;
-    }
-    .variant-btn:hover { border-color: var(--accent); background: var(--surface-alt); }
-    .variant-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-    .variant-btn strong { display: block; color: var(--accent); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; margin-bottom: 3px; }
-    .variant-subject { display: block; font-size: 12.5px; font-weight: 600; color: var(--text); }
-    .variant-preview { display: block; font-size: 12px; color: var(--text-2); margin-top: 3px; }
-
-    /* ---- Entwurfs-Editor + Vier-Augen-Freigabe (flach) ---- */
-    .draft-card {
-      background: transparent; border: 0; border-left: 3px solid var(--ki-border);
-      border-radius: 0; padding: var(--s2) 0 0 var(--s3); margin-top: var(--s2);
-    }
-    .flow {
-      list-style: none; display: flex; align-items: center; gap: 0;
-      padding: 0; margin: 0 0 var(--s3); font-size: 10px; font-weight: 700;
-      letter-spacing: .3px; color: var(--text-3); text-transform: uppercase;
-    }
-    .flow li { display: flex; align-items: center; gap: 6px; }
-    .flow li:not(:last-child)::after { content: ""; width: 12px; height: 1.5px; background: var(--border-2); margin: 0 6px; }
-    .flow li.key { color: var(--success); }
-    .flow li.key::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--success); }
-    #kiBadge { display: block; }
-    #kiBadge .ki-mark { margin-bottom: var(--s2); }
-    .editor-label { display: block; font-size: 11.5px; color: var(--text-2); margin: var(--s2) 0 6px; }
-    textarea {
-      width: 100%; min-height: 150px; font-family: inherit; font-size: 13px; line-height: 1.5;
-      color: var(--text); background: var(--surface);
-      padding: 10px; border: 1px solid var(--border-strong); border-radius: var(--r); resize: vertical;
-    }
-    textarea:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; border-color: var(--accent); }
-    .draft-card .btn-row { margin-top: var(--s2); }
-    @keyframes ea-spin { to { transform: rotate(360deg); } }
-    @media (prefers-reduced-motion: reduce) { .summary-hint .spin { animation: none; } }
-
-    .approval-block {
-      margin-top: var(--s3); padding: var(--s3) 0 0; border-radius: 0;
-      background: transparent; border: 0; border-top: 1px solid var(--border);
-    }
-    .approval-block-title { font-size: 11px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--text-2); margin: 0 0 var(--s2); }
-    .approval-hint { font-size: 12px; font-weight: 600; color: var(--text); margin: 0 0 var(--s2); display: flex; align-items: center; gap: 7px; }
-    .approval-hint::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); flex: none; }
-    .approval-hint.is-approved { color: var(--success); }
-    .approval-hint.is-approved::before { background: var(--success); }
-    .fineprint { font-size: 11px; color: var(--text-2); margin: var(--s2) 0 0; }
-    .audit-log { list-style: none; padding: 0; margin: var(--s2) 0 0; font-size: 11.5px; color: var(--text-2); display: flex; flex-direction: column; gap: 3px; }
-    .audit-log strong { color: var(--text); }
-
-    /* ---- CRM: Aufgaben aus Mail ---- */
-    .crm-task-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--s3); }
-    .crm-task {
-      background: transparent; border: 0; border-top: 1px solid var(--border); border-radius: 0;
-      padding: var(--s3) 0 0; box-shadow: none;
-    }
-    .crm-task-list > .crm-task:first-child { border-top: 0; padding-top: var(--s2); }
-    .crm-field { display: block; font-size: 11px; font-weight: 600; color: var(--text-2); margin: var(--s2) 0; }
-    .crm-field input, .crm-field select {
-      display: block; width: 100%; margin-top: 5px; font-family: inherit; font-size: 13px; font-weight: 400;
-      color: var(--text); background: var(--surface);
-      padding: 7px 9px; border: 1px solid var(--border-strong); border-radius: var(--r);
-    }
-    .crm-field select { appearance: none; -webkit-appearance: none; background-image: var(--chevron); background-repeat: no-repeat; background-position: right 9px center; background-size: 11px; padding-right: 28px; cursor: pointer; }
-    .crm-field input:focus-visible, .crm-field select:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; border-color: var(--accent); }
-    .crm-source { font-size: 11.5px; color: var(--text-2); margin: var(--s2) 0; padding: 6px 0 6px 9px; background: transparent; border-radius: 0; border-left: 2px solid var(--border-strong); }
-    .crm-status { font-size: 11.5px; margin: var(--s2) 0 0; }
-    .crm-task .ki-badge { margin-bottom: var(--s1); }
-    .crm-task .ki-mark { margin-bottom: var(--s1); }
-    #crmAudit { list-style: none; padding: 0; margin: var(--s2) 0 0; font-size: 11.5px; color: var(--text-2); display: flex; flex-direction: column; gap: 3px; }
-    #crmAudit strong { color: var(--text); }
-
-    /* ---- Zusammenfassung (flach, stichpunktartig) ---- */
-    .summary-card { background: transparent; border: 0; border-left: 3px solid var(--accent); border-radius: 0; padding: 2px 0 2px var(--s3); }
-    .summary-card .ki-badge { margin-bottom: var(--s2); }
-    .summary-card .ki-mark { display: flex; margin-bottom: var(--s2); }
-    .summary-card p { margin: var(--s2) 0 0; }
-    .summary-card ul { margin: var(--s2) 0 0; padding-left: 18px; }
-    .summary-card li { margin-bottom: 3px; }
-    .summary-points { list-style: disc; }
-    .summary-lead { font-size: 12px; color: var(--text-2); }
-
-    /* ---- KI-Hinweis (Direkt-Antwortfenster-Flow) ---- */
-    .ki-notice { font-size: 12px; color: var(--ki-text, var(--text-2)); margin: var(--s2) 0 0; }
-    .ki-notice:empty { display: none; }
-
-    /* ---- Diagnose ---- */
-    #btnGraphTest { width: 100%; }
-    /* ---- Einstellungen als Overlay (über Zahnrad im Header) ---- */
-    .settings-overlay { position: fixed; inset: 0; z-index: 30; background: var(--bg); display: flex; flex-direction: column; }
-    .settings-overlay[hidden] { display: none; }
-    .settings-head { position: sticky; top: 0; flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--s2); padding: var(--s3) var(--s4); background: var(--surface); border-bottom: 1px solid var(--border); }
-    .settings-title { font-size: 14px; font-weight: 700; color: var(--text); }
-    .settings-body { flex: 1 1 auto; overflow-y: auto; padding: var(--s4); display: flex; flex-direction: column; gap: var(--s4); }
-    .settings-section { display: flex; flex-direction: column; gap: var(--s2); }
-    .settings-section > .section-h { font-size: 11px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--text-2); margin: 0; }
-    .settings-section > .subtitle { margin: 0; }
-
-    /* ---- Warn-/Status-/Fehlerzeilen ---- */
-    .requirement-warning {
-      font-size: 12px; color: var(--ki-text); background: var(--ki-bg);
-      border: 0; border-left: 3px solid var(--ki-border);
-      border-radius: 0; padding: 9px var(--s4); display: none;
-    }
-    .app-status { padding: var(--s3) var(--s4) var(--s4); border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: var(--s2); }
-    .surface-info { font-size: 11px; color: var(--text-3); padding: 0; }
-    .surface-info:empty { display: none; }
-    #status {
-      font-size: 12px; color: var(--text-2);
-      background: transparent; border: 0; border-radius: 0;
-      padding: 0; white-space: pre-wrap; word-break: break-word; min-height: 18px;
-      display: flex; align-items: flex-start; gap: 8px;
-    }
-    #status:empty { display: none; }
-    #status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-top: 4px; flex: none; }
-    #error {
-      font-size: 12px; color: var(--danger); background: var(--danger-bg);
-      border: 0; border-left: 3px solid var(--danger);
-      border-radius: 0; padding: 9px 11px; display: none; word-break: break-word;
-    }
-    #error:not(:empty) { display: block; }
-  </style>
 </head>
 <body>
-  <div class="app">
-    <!-- Header -->
-    <header class="app-header">
-      <div class="brand">
-        <span class="brand-mark" id="brandMark" aria-hidden="true">
-          <img id="brandLogoImg" src="data:image/png;base64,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" alt="" />
-        </span>
-        <div class="brand-text">
-          <h1 class="brand-company" id="brandCompany">Ihr Unternehmen</h1>
-        </div>
-      </div>
-      <div class="header-actions">
-        <button type="button" id="btnSettings" class="icon-btn" aria-label="Einstellungen öffnen" title="Einstellungen">&#9881;</button>
+  <!-- Pane-Wurzelelement: traegt die Design-Tokens und das Theme (data-theme),
+       die Variante (data-variant) und den Arbeits-Zustand (.is-working). -->
+  <div class="pane" id="pane" data-variant="signature">
+
+    <!-- ===================== Kopfzeile (§4) ===================== -->
+    <header class="pl-head">
+      <span class="pl-tile" aria-hidden="true">
+        <svg viewBox="0 0 36 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M8,10 C8,4 13,4 18,10 C23,16 28,16 28,10 C28,4 23,4 18,10 C13,16 8,16 8,10 Z"
+                stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+        </svg>
+      </span>
+      <h1 class="pl-name">EmailAssistant</h1>
+      <div class="pl-head-actions">
+        <button type="button" id="btnSettings" class="icon-btn" aria-label="Einstellungen öffnen" title="Einstellungen">
+          <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M10 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" stroke="currentColor" stroke-width="1.4" />
+            <path d="M16.3 11.7a1.3 1.3 0 0 0 .26 1.43l.05.05a1.6 1.6 0 1 1-2.26 2.26l-.05-.05a1.3 1.3 0 0 0-1.43-.26 1.3 1.3 0 0 0-.79 1.19V17a1.6 1.6 0 1 1-3.2 0v-.08a1.3 1.3 0 0 0-.85-1.19 1.3 1.3 0 0 0-1.43.26l-.05.05a1.6 1.6 0 1 1-2.26-2.26l.05-.05a1.3 1.3 0 0 0 .26-1.43 1.3 1.3 0 0 0-1.19-.79H3a1.6 1.6 0 1 1 0-3.2h.08a1.3 1.3 0 0 0 1.19-.85 1.3 1.3 0 0 0-.26-1.43l-.05-.05a1.6 1.6 0 1 1 2.26-2.26l.05.05a1.3 1.3 0 0 0 1.43.26h.06a1.3 1.3 0 0 0 .79-1.19V3a1.6 1.6 0 1 1 3.2 0v.08a1.3 1.3 0 0 0 .79 1.19 1.3 1.3 0 0 0 1.43-.26l.05-.05a1.6 1.6 0 1 1 2.26 2.26l-.05.05a1.3 1.3 0 0 0-.26 1.43v.06a1.3 1.3 0 0 0 1.19.79H17a1.6 1.6 0 1 1 0 3.2h-.08a1.3 1.3 0 0 0-1.19.79Z"
+                  stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
       </div>
     </header>
 
-    <main class="app-body">
+    <!-- Kunden-Kopfzeile: optional, ueber den Branding-Tab zuschaltbar (.has-brandbar) -->
+    <div class="pl-brandbar">
+      <img id="brandLogoImg" src="" alt="" />
+      <b id="brandCompany">Ihr Unternehmen</b>
+    </div>
+
+    <!-- Aktivitaetslinie (§3): ruht, fliesst nur unter .is-working -->
+    <div class="line" aria-hidden="true"></div>
+
+    <!-- ===================== Inhalt ===================== -->
+    <main class="pl-body">
       <div class="requirement-warning" id="requirementWarning" role="alert">
         Hinweis: Mailbox-API 1.1 wird von diesem Client nicht unterstuetzt. Einzelne Funktionen koennen fehlen.
       </div>
 
-      <!-- ============ Zusammenfassung (automatisch, oben) ============ -->
-      <details class="panel" id="panelSummary" open>
-        <summary class="panel-head"><span class="panel-title"><span class="dot" aria-hidden="true"></span>Zusammenfassung der E-Mail</span></summary>
-        <div class="panel-body">
-          <div class="summary-hint" id="summaryHint"><span class="spin" aria-hidden="true"></span>Zusammenfassung wird erstellt …</div>
-          <!-- Wird per JS gefüllt und sichtbar geschaltet -->
-          <div class="summary-card" id="summaryPanel" style="display:none"></div>
-        </div>
+      <!-- 4.7 · Erster Start: nur sichtbar, solange NICHTS eingerichtet ist
+           (kein Stilprofil, keine Signatur, kein Branding). Kein neuer
+           Speicherzustand -- der Zustand wird aus den bestehenden Stores
+           abgeleitet, „Später" gilt nur fuer diese Sitzung. -->
+      <section class="firstrun" id="firstRun" hidden>
+        <p class="fr-mark">persona<em>Link</em></p>
+        <p class="fr-lead">Antwortentwürfe im Stil Ihres Hauses — Sie geben frei, nichts geht automatisch raus.</p>
+        <ol class="fr-steps">
+          <li><b>Schreibstil hinterlegen</b><span>Einmalig aus Ihren gesendeten E-Mails ableiten lassen.</span></li>
+          <li><b>Signatur eintragen</b><span>Wird an jeden Entwurf angehängt — keine erfundene Grußformel.</span></li>
+          <li><b>Mail öffnen, entwerfen</b><span>Der Entwurf öffnet sich im Outlook-Antwortfenster zum Prüfen.</span></li>
+        </ol>
+        <button type="button" id="btnFirstRunSetup" class="btn">Einrichten</button>
+        <button type="button" id="btnFirstRunSkip" class="btn sek">Später</button>
+      </section>
+
+      <!-- 1 · Kategorie-/Dringlichkeits-Zeile (gefuellt von „Kategorisieren") -->
+      <div id="catBadge" class="badge-row"></div>
+
+      <!-- 4.2 · Analyse laeuft: nur sichtbar unter .is-working -->
+      <div class="working" id="workingBox" role="status" aria-live="polite">
+        <svg class="loop" width="64" height="32" viewBox="0 0 64 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <defs>
+            <linearGradient id="plgrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" class="g0" />
+              <stop offset="1" class="g1" />
+            </linearGradient>
+          </defs>
+          <path class="run" pathLength="100"
+                d="M20,16 C20,9 27,9 32,16 C37,23 44,23 44,16 C44,9 37,9 32,16 C27,23 20,23 20,16 Z"
+                stroke="url(#plgrad)" stroke-width="3" stroke-linecap="round" />
+        </svg>
+        <b id="workingTitle">Entwurf wird erstellt …</b>
+        <span id="workingSub">Wissensbasis wird gelesen · Stilprofil angewendet</span>
+      </div>
+
+      <!-- 2 · Zusammenfassung (KI-Badge ist Pflicht, EU AI Act) -->
+      <section class="card soft" id="panelSummary">
+        <p class="card-h">Zusammenfassung <span class="badge">KI</span></p>
+        <div class="summary-hint" id="summaryHint">Zusammenfassung wird erstellt …</div>
+        <div id="summaryPanel" style="display:none"></div>
+      </section>
+
+      <!-- 5 · Hauptaktion: der EINZIGE Verlaufs-Button dieses Screens -->
+      <button id="btnCreateDraft" class="btn">&#10022; Antwort entwerfen</button>
+      <p class="subtitle">Der KI-Entwurf (inkl. Signatur) öffnet sich direkt im Outlook-Antwortfenster. Kein automatischer Versand — dort prüfen und selbst senden.</p>
+      <p class="ki-notice" id="draftHint"></p>
+
+      <!-- 6 · Werkzeugzeile: drei gleich breite, neutrale Buttons -->
+      <div class="toolrow">
+        <button type="button" id="btnExtractTasks" class="btn sek" title="Aufgaben aus der Mail erkennen">
+          <span class="t-ico" aria-hidden="true">&#10003;</span>Aufgaben<span class="count" id="taskCount"></span>
+        </button>
+        <button type="button" id="btnSummary" class="btn sek" title="Zusammenfassung neu erstellen">
+          <span class="t-ico" aria-hidden="true">&#9776;</span>Zusammenfassung
+        </button>
+        <button type="button" id="btnCategorize" class="btn sek" title="Mail kategorisieren">
+          <span class="t-ico" aria-hidden="true">&#9635;</span>Kategorisieren
+        </button>
+      </div>
+
+      <!-- Aufgaben-Vorschlaege (4-Augen: Anlage nur nach Bestaetigung + Listenwahl) -->
+      <div id="crmProposals"></div>
+      <div id="crmArea" style="display:none">
+        <p class="fineprint">Anlage ist technisch erst nach expliziter Bestätigung und manueller Listenwahl möglich. Keine automatische Anlage, keine automatische Personen-Zuweisung.</p>
+        <ul id="crmAudit"></ul>
+      </div>
+
+      <!-- 7 · Vier-Augen-Protokoll als aufklappbare Zeile -->
+      <details class="fold" id="foldAudit">
+        <summary>Vier-Augen-Protokoll<span id="auditCount"></span></summary>
+        <p class="fineprint">„Antwort entwerfen" öffnet den Entwurf direkt im Outlook-Antwortfenster (protokolliert). Geprüft und gesendet wird dort durch dich — kein automatischer Versand.</p>
+        <ul id="auditLog" class="audit-log"></ul>
       </details>
 
-      <!-- ============ KI-Antwort ============ -->
-      <details class="panel" id="panelDraft" open>
-        <summary class="panel-head"><span class="panel-title"><span class="dot" aria-hidden="true"></span>KI-Antwort</span></summary>
-        <div class="panel-body">
-          <button id="btnCreateDraft" class="btn-hero">KI-Antwort erzeugen</button>
-          <p class="subtitle compact">Der KI-Entwurf (inkl. Signatur) öffnet sich direkt im Outlook-Antwortfenster. Kein automatischer Versand — dort prüfen und selbst senden.</p>
-          <div class="btn-row">
-            <button id="btnSummary" class="secondary">Zusammenfassung neu</button>
-            <button id="btnCategorize" class="secondary">Kategorisieren</button>
-          </div>
-          <!-- Kategorie-/Dringlichkeits-Badge (Kategorisieren-Aktion) -->
-          <div id="catBadge" class="badge-row"></div>
-          <!-- Sichtbare KI-Kennzeichnung (EU AI Act) + Freigabe-Protokoll -->
-          <p class="ki-notice" id="draftHint"></p>
-          <div class="approval-block">
-            <p class="approval-block-title">Vier-Augen-Protokoll</p>
-            <p class="fineprint">„KI-Antwort erzeugen" öffnet den Entwurf direkt im Outlook-Antwortfenster (protokolliert). Geprüft und gesendet wird dort durch dich — kein automatischer Versand.</p>
-            <ul id="auditLog" class="audit-log"></ul>
-          </div>
-          <!-- Verdrahtungs-Hooks fuer taskpane.ts: Standardwerte, UI bewusst ausgeblendet.
-               (Ton=sachlich, Laenge=mittel, Sprache=de, Varianten=1) -->
-          <div hidden aria-hidden="true">
-            <select id="optTon">
-              <option value="sachlich" selected>sachlich</option>
-              <option value="freundlich">freundlich</option>
-              <option value="knapp">knapp</option>
-              <option value="förmlich">förmlich</option>
-            </select>
-            <select id="optLaenge">
-              <option value="kurz">kurz</option>
-              <option value="mittel" selected>mittel</option>
-              <option value="lang">lang</option>
-            </select>
-            <select id="optSprache">
-              <option value="de" selected>de</option>
-              <option value="en">en</option>
-              <option value="fr">fr</option>
-            </select>
-            <select id="optVarianten">
-              <option value="1" selected>1</option>
-              <option value="2">2</option>
-              <option value="3">3</option>
-            </select>
-          </div>
-        </div>
-      </details>
-
-      <!-- ============ Aufgaben aus Mail ============ -->
-      <details class="panel" id="panelTasks" open>
-        <summary class="panel-head"><span class="panel-title"><span class="dot" aria-hidden="true"></span>Aufgaben aus Mail</span></summary>
-        <div class="panel-body">
-          <button id="btnExtractTasks" class="btn-hero">Aufgaben erkennen</button>
-          <p class="subtitle compact">KI-Vorschläge · Anlage in Microsoft To Do nur nach Bestätigung &amp; manueller Listenwahl.</p>
-
-          <div id="crmProposals"></div>
-
-          <div id="crmArea" style="display:none">
-            <p class="fineprint">Anlage ist technisch erst nach expliziter Bestätigung und manueller Listenwahl möglich. Keine automatische Anlage, keine automatische Personen-Zuweisung.</p>
-            <ul id="crmAudit"></ul>
-          </div>
-        </div>
-      </details>
-
+      <!-- Verdrahtungs-Hooks fuer taskpane.ts: Standardwerte, UI bewusst ausgeblendet.
+           (Ton=sachlich, Laenge=mittel, Sprache=de, Varianten=1) -->
+      <div hidden aria-hidden="true">
+        <select id="optTon">
+          <option value="sachlich" selected>sachlich</option>
+          <option value="freundlich">freundlich</option>
+          <option value="knapp">knapp</option>
+          <option value="förmlich">förmlich</option>
+        </select>
+        <select id="optLaenge">
+          <option value="kurz">kurz</option>
+          <option value="mittel" selected>mittel</option>
+          <option value="lang">lang</option>
+        </select>
+        <select id="optSprache">
+          <option value="de" selected>de</option>
+          <option value="en">en</option>
+          <option value="fr">fr</option>
+        </select>
+        <select id="optVarianten">
+          <option value="1" selected>1</option>
+          <option value="2">2</option>
+          <option value="3">3</option>
+        </select>
+      </div>
     </main>
 
-    <!-- Einstellungen (Overlay, über das Zahnrad im Header erreichbar) -->
+    <!-- Status-/Fehlerzeile -->
+    <div class="app-status">
+      <div id="surfaceInfo" class="surface-info"></div>
+      <div id="status" role="status" aria-live="polite"></div>
+      <div id="error" role="alert" aria-live="assertive"></div>
+    </div>
+
+    <!-- ===================== Fusszeile (§3) ===================== -->
+    <footer class="pl-foot">
+      <b>persona<em>Link</em></b>
+      <span class="eu">EU · Frankfurt · Vier-Augen</span>
+    </footer>
+
+    <!-- ===================== Einstellungen (§4.6) =====================
+         Tabs statt Langseite; EIN Speichern fuer alle Tabs. Die bisherigen
+         Uebernehmen/Zuruecksetzen-Paare bleiben als versteckte Hooks erhalten
+         (taskpane.ts loest sie aus) -- so aendert sich die Bedienung, aber
+         KEINE Logik und keine Invariante. -->
     <div class="settings-overlay" id="settingsOverlay" role="dialog" aria-modal="true" aria-label="Einstellungen" hidden>
       <div class="settings-head">
         <span class="settings-title">Einstellungen</span>
         <button type="button" id="btnSettingsClose" class="icon-btn" aria-label="Einstellungen schließen" title="Schließen">&#10005;</button>
       </div>
+
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab" role="tab" id="tabStyle" data-tab="secStyle" aria-selected="true">Stilprofil</button>
+        <button type="button" class="tab" role="tab" id="tabSignature" data-tab="secSignature" aria-selected="false">Signatur</button>
+        <button type="button" class="tab" role="tab" id="tabBranding" data-tab="secBranding" aria-selected="false">Branding</button>
+        <button type="button" class="tab" role="tab" id="tabDiag" data-tab="secDiag" aria-selected="false">Diagnose</button>
+      </div>
+
       <div class="settings-body">
-        <section class="settings-section">
+        <section class="settings-section" id="secStyle" role="tabpanel" aria-labelledby="tabStyle">
+          <p class="section-h">Schreibstil der KI-Antworten</p>
+          <p class="subtitle">Persönliches Stilprofil (Anrede, Aufbau, Grußformel/Signatur, typische Formulierungen). Wirkt auf jede neue KI-Antwort.</p>
+          <button type="button" id="btnGenerateStyle" class="btn">Aus gesendeten E-Mails erstellen</button>
+          <p class="subtitle">Liest deine zuletzt gesendeten E-Mails, anonymisiert sie im Add-in (Namen/Adressen/Telefon werden entfernt) und leitet daraus dein Stilprofil ab. Das Ergebnis erscheint unten zum Prüfen — gespeichert wird es erst mit „Speichern".</p>
+          <label class="field-full">Stilprofil
+            <textarea id="setStyleProfile" rows="9" maxlength="4000" spellcheck="false" placeholder="Automatisch über „Aus gesendeten E-Mails erstellen&quot; befüllen — oder manuell, z. B.:&#10;• Anrede: „Guten Tag Herr/Frau [Nachname],&quot; (Sie-Form)&#10;• Einstieg: Dank + kurzer Bezug auf das Anliegen&#10;• Hauptteil: kurze Sätze, ein Punkt pro Absatz&#10;• Abschluss: „Mit freundlichen Grüßen&quot; + Vorname Nachname&#10;• Bei Absagen: freundlich, immer mit Alternative&#10;• Typische Wendung: „Gerne melde ich mich, sobald …&quot;"></textarea>
+          </label>
+          <p class="fineprint" id="styleStatus"></p>
+          <p class="fineprint">Manuelle Alternative: Anleitung <code>docs/Schreibstil-Analyse-Prompt.md</code>. Bitte anonym pflegen — keine Klarnamen/Adressen Dritter. Das Profil prägt nur die Formulierung; Fakten kommen weiter aus der Wissensbasis, der Versand bleibt bei der Vier-Augen-Freigabe.</p>
+        </section>
+
+        <section class="settings-section" id="secSignature" role="tabpanel" aria-labelledby="tabSignature" hidden>
+          <p class="section-h">Signatur</p>
+          <p class="subtitle">Wird an jeden KI-Entwurf automatisch angehängt (immer die bisherige Signatur übernehmen). Der Entwurf endet dann nicht mit einer erfundenen Grußformel. „Aus gesendeten E-Mails erstellen" (Tab Stilprofil) trägt einen Vorschlag ein.</p>
+          <label class="field-full">Signatur
+            <textarea id="setSignature" rows="6" maxlength="1200" spellcheck="false" placeholder="z. B.:&#10;Mit freundlichen Grüßen&#10;Max Mustermann&#10;Muster Bau GmbH&#10;Tel. 01234 567890"></textarea>
+          </label>
+          <p class="fineprint" id="signatureStatus"></p>
+          <p class="fineprint">Tipp: Damit die Signatur nicht doppelt erscheint, im Outlook die automatische Antwort-Signatur deaktivieren — der KI-Entwurf bringt die hinterlegte Signatur bereits mit.</p>
+        </section>
+
+        <section class="settings-section" id="secBranding" role="tabpanel" aria-labelledby="tabBranding" hidden>
           <p class="section-h">Firmen-Branding</p>
-          <p class="subtitle">Firmenname &amp; Logo erscheinen oben in der Kopfzeile. „EmailAssistant" bleibt unverändert.</p>
+          <p class="subtitle">Firmenname &amp; Logo erscheinen als Kunden-Kopfzeile über der Aktivitätslinie. „EmailAssistant" bleibt unverändert.</p>
           <label class="field-full">Firmenname
             <input type="text" id="setCompanyName" placeholder="z. B. Muster Bau GmbH" autocomplete="organization" />
           </label>
@@ -490,211 +245,38 @@
           <label class="field-full">… oder Logo-Datei wählen
             <input type="file" id="setCompanyLogoFile" accept="image/*" />
           </label>
-          <div class="btn-row">
-            <button type="button" id="btnApplyBranding">Übernehmen</button>
-            <button type="button" id="btnResetBranding" class="secondary">Zurücksetzen</button>
-          </div>
+          <label class="field-full" style="flex-direction:row;align-items:center;gap:8px">
+            <input type="checkbox" id="setBrandbarOn" style="width:auto" /> Kunden-Kopfzeile anzeigen
+          </label>
           <p class="fineprint">Die Angaben werden im Postfach gespeichert (RoamingSettings) und nur in der Kopfzeile angezeigt.</p>
         </section>
-        <section class="settings-section">
-          <p class="section-h">Schreibstil der KI-Antworten</p>
-          <p class="subtitle">Persönliches Stilprofil (Anrede, Aufbau, Grußformel/Signatur, typische Formulierungen). Wirkt auf „KI-Antwort erzeugen" und „Verbessern".</p>
-          <button type="button" id="btnGenerateStyle" class="btn-hero">Aus gesendeten E-Mails erstellen</button>
-          <p class="subtitle compact">Liest deine zuletzt gesendeten E-Mails, anonymisiert sie im Add-in (Namen/Adressen/Telefon werden entfernt) und leitet daraus dein Stilprofil ab. Das Ergebnis erscheint unten zum Prüfen — gespeichert wird es erst mit „Übernehmen".</p>
-          <label class="field-full">Stilprofil
-            <textarea id="setStyleProfile" rows="9" maxlength="4000" spellcheck="false" placeholder="Automatisch über „Aus gesendeten E-Mails erstellen&quot; befüllen — oder manuell, z. B.:&#10;• Anrede: „Guten Tag Herr/Frau [Nachname],&quot; (Sie-Form)&#10;• Einstieg: Dank + kurzer Bezug auf das Anliegen&#10;• Hauptteil: kurze Sätze, ein Punkt pro Absatz&#10;• Abschluss: „Mit freundlichen Grüßen&quot; + Vorname Nachname&#10;• Bei Absagen: freundlich, immer mit Alternative&#10;• Typische Wendung: „Gerne melde ich mich, sobald …&quot;"></textarea>
-          </label>
-          <div class="btn-row">
-            <button type="button" id="btnApplyStyle">Übernehmen</button>
-            <button type="button" id="btnResetStyle" class="secondary">Zurücksetzen</button>
-          </div>
-          <p class="fineprint" id="styleStatus"></p>
-          <p class="fineprint">Manuelle Alternative: Anleitung <code>docs/Schreibstil-Analyse-Prompt.md</code>. Bitte anonym pflegen — keine Klarnamen/Adressen Dritter. Das Profil prägt nur die Formulierung; Fakten kommen weiter aus der Wissensbasis, der Versand bleibt bei der Vier-Augen-Freigabe.</p>
-        </section>
-        <section class="settings-section">
-          <p class="section-h">Signatur</p>
-          <p class="subtitle">Wird an jeden KI-Entwurf automatisch angehängt (immer die bisherige Signatur übernehmen). Der Entwurf endet dann nicht mit einer erfundenen Grußformel. „Aus gesendeten E-Mails erstellen" (oben) trägt einen Vorschlag ein.</p>
-          <label class="field-full">Signatur
-            <textarea id="setSignature" rows="6" maxlength="1200" spellcheck="false" placeholder="z. B.:&#10;Mit freundlichen Grüßen&#10;Max Mustermann&#10;Muster Bau GmbH&#10;Tel. 01234 567890"></textarea>
-          </label>
-          <div class="btn-row">
-            <button type="button" id="btnApplySignature">Übernehmen</button>
-            <button type="button" id="btnResetSignature" class="secondary">Zurücksetzen</button>
-          </div>
-          <p class="fineprint" id="signatureStatus"></p>
-          <p class="fineprint">Tipp: Damit die Signatur nicht doppelt erscheint, im Outlook die automatische Antwort-Signatur deaktivieren — der KI-Entwurf bringt die hinterlegte Signatur bereits mit.</p>
-        </section>
-        <section class="settings-section">
+
+        <section class="settings-section" id="secDiag" role="tabpanel" aria-labelledby="tabDiag" hidden>
           <p class="section-h">Diagnose</p>
-          <button id="btnGraphTest" class="secondary btn-ghost">Graph-Test (Diagnose)</button>
+          <button type="button" id="btnGraphTest" class="btn sek">Graph-Test (Diagnose)</button>
         </section>
+
+        <!-- Versteckte Bestands-Hooks: unveraenderte Handler aus taskpane.ts.
+             Die Speichern-Leiste loest sie aus (ein Speichern fuer alle Tabs). -->
+        <div hidden aria-hidden="true">
+          <button type="button" id="btnApplyStyle">Übernehmen</button>
+          <button type="button" id="btnResetStyle">Zurücksetzen</button>
+          <button type="button" id="btnApplySignature">Übernehmen</button>
+          <button type="button" id="btnResetSignature">Zurücksetzen</button>
+          <button type="button" id="btnApplyBranding">Übernehmen</button>
+          <button type="button" id="btnResetBranding">Zurücksetzen</button>
+        </div>
+      </div>
+
+      <div class="save-bar">
+        <span class="changes" id="settingsChanges"></span>
+        <button type="button" id="btnSettingsReset" class="linkbtn">Zurücksetzen</button>
+        <button type="button" id="btnSettingsDiscard" class="btn sek">Verwerfen</button>
+        <button type="button" id="btnSettingsSave" class="btn">Speichern</button>
       </div>
     </div>
 
-    <!-- Status-/Fehlerzeile -->
-    <div class="app-status">
-      <div id="surfaceInfo" class="surface-info"></div>
-      <div id="status" role="status" aria-live="polite"></div>
-      <div id="error" role="alert" aria-live="assertive"></div>
-    </div>
+    <div class="pl-toast" id="toast" role="status" aria-live="polite"></div>
   </div>
-
-  <script>
-    // ----------------------------------------------------------------------- //
-    // Reine DARSTELLUNGS-Glue (keine Geschaeftslogik): klappt ein Panel
-    // automatisch auf, sobald taskpane.ts dort KI-Inhalt einfuegt/sichtbar macht.
-    // Beruehrt KEINE IDs/Hooks und keine Logik -- nur das `open`-Attribut der <details>.
-    // ----------------------------------------------------------------------- //
-    (function () {
-      function openPanel(el) {
-        var d = el && el.closest('details.panel');
-        if (d && !d.open) d.open = true;
-      }
-      function hasRealContent(el) {
-        if (!el) return false;
-        if (el.children.length === 0) return el.textContent.trim().length > 0;
-        if (el.children.length === 1 && el.children[0].classList &&
-            el.children[0].classList.contains('empty-state')) return false;
-        return true;
-      }
-      function check() {
-        ['summaryPanel', 'crmArea'].forEach(function (id) {
-          var el = document.getElementById(id);
-          if (el && getComputedStyle(el).display !== 'none') openPanel(el);
-        });
-        ['crmProposals'].forEach(function (id) {
-          if (hasRealContent(document.getElementById(id))) openPanel(document.getElementById(id));
-        });
-        // Lade-Hinweis der Zusammenfassung ausblenden, sobald Inhalt da ist.
-        var sp = document.getElementById('summaryPanel');
-        var hint = document.getElementById('summaryHint');
-        if (hint && sp && getComputedStyle(sp).display !== 'none' && hasRealContent(sp)) {
-          hint.hidden = true;
-        }
-      }
-      function start() {
-        var body = document.querySelector('.app-body') || document.body;
-        try {
-          new MutationObserver(check).observe(body, {
-            subtree: true, childList: true, attributes: true, attributeFilter: ['style']
-          });
-        } catch (e) { /* MutationObserver fehlt -> stiller Fallback, UI bleibt bedienbar */ }
-        check();
-      }
-      if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', start);
-      } else {
-        start();
-      }
-    })();
-  </script>
-
-  <!-- Auto-Zusammenfassung läuft jetzt deterministisch in taskpane.ts
-       (autoSummarizeOnce, direkter Aufruf ohne simulierten Klick/Polling). -->
-
-  <script>
-    // ----------------------------------------------------------------------- //
-    // Firmen-Branding (Kopfzeile) — eigenstaendige Konfigurationsschicht.
-    // Liest/speichert Firmenname + Logo via Office RoamingSettings (Postfach),
-    // mit localStorage-Fallback. Beruehrt KEINE bestehende Logik/IDs aus
-    // taskpane.ts; nur neue, additive Elemente. "EmailAssistant" bleibt fix.
-    // ----------------------------------------------------------------------- //
-    (function () {
-      var KEY = 'emailassistant.branding';
-      var DEFAULT_LOGO = '';
-
-      function read() {
-        try {
-          if (window.Office && Office.context && Office.context.roamingSettings) {
-            var v = Office.context.roamingSettings.get(KEY);
-            if (v) return v;
-          }
-        } catch (e) {}
-        try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; }
-      }
-
-      function persist(data) {
-        try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {}
-        try {
-          if (window.Office && Office.context && Office.context.roamingSettings) {
-            Office.context.roamingSettings.set(KEY, data);
-            Office.context.roamingSettings.saveAsync(function () {});
-          }
-        } catch (e) {}
-      }
-
-      function initials(name) {
-        var parts = (name || '').trim().split(/\s+/).filter(Boolean);
-        if (!parts.length) return 'EA';
-        return (parts[0][0] + (parts[1] ? parts[1][0] : '')).toUpperCase();
-      }
-
-      function apply(data) {
-        data = data || {};
-        var name = (data.company || '').trim();
-        var nameEl = document.getElementById('brandCompany');
-        var img = document.getElementById('brandLogoImg');
-        if (nameEl) nameEl.textContent = name || 'Ihr Unternehmen';
-        if (img) { img.src = data.logo || DEFAULT_LOGO; img.alt = name ? (name + ' Logo') : 'Firmenlogo'; }
-        var n = document.getElementById('setCompanyName'); if (n) n.value = name;
-        var u = document.getElementById('setCompanyLogoUrl');
-        if (u) u.value = (data.logo && /^https?:/i.test(data.logo)) ? data.logo : '';
-      }
-
-      function fromInputs(cb) {
-        var name = (document.getElementById('setCompanyName') || {}).value || '';
-        var url = (document.getElementById('setCompanyLogoUrl') || {}).value || '';
-        var fileInput = document.getElementById('setCompanyLogoFile');
-        var file = fileInput && fileInput.files && fileInput.files[0];
-        if (file) {
-          var r = new FileReader();
-          r.onload = function () { cb({ company: name, logo: String(r.result) }); };
-          r.readAsDataURL(file);
-        } else {
-          cb({ company: name, logo: url.trim() || ((read() || {}).logo || '') });
-        }
-      }
-
-      function wire() {
-        var img0 = document.getElementById('brandLogoImg');
-        DEFAULT_LOGO = (img0 && img0.getAttribute('src')) || '';
-        apply(read());
-        var applyBtn = document.getElementById('btnApplyBranding');
-        if (applyBtn) applyBtn.addEventListener('click', function () {
-          fromInputs(function (data) { persist(data); apply(data); });
-        });
-        var resetBtn = document.getElementById('btnResetBranding');
-        if (resetBtn) resetBtn.addEventListener('click', function () {
-          var empty = { company: '', logo: '' };
-          persist(empty); apply(empty);
-          var f = document.getElementById('setCompanyLogoFile'); if (f) f.value = '';
-        });
-        var gear = document.getElementById('btnSettings');
-        var overlay = document.getElementById('settingsOverlay');
-        var closeBtn = document.getElementById('btnSettingsClose');
-        function openSettings() {
-          if (!overlay) return;
-          overlay.hidden = false;
-          var n = document.getElementById('setCompanyName'); if (n) n.focus();
-        }
-        function closeSettings() {
-          if (overlay) overlay.hidden = true;
-          if (gear) gear.focus();
-        }
-        if (gear) gear.addEventListener('click', openSettings);
-        if (closeBtn) closeBtn.addEventListener('click', closeSettings);
-        document.addEventListener('keydown', function (e) {
-          if (e.key === 'Escape' && overlay && !overlay.hidden) closeSettings();
-        });
-      }
-
-      function start() {
-        if (window.Office && Office.onReady) { Office.onReady(function () { apply(read()); }); }
-        wire();
-      }
-      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
-      else start();
-    })();
-  </script>
 </body>
 </html>

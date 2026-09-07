@@ -95,6 +95,63 @@ function setError(msg: string): void {
   $('error').textContent = msg;
 }
 
+// --------------------------------------------------------------------------- //
+// Design "Signature" (DESIGN-UMBAU.md) — Theme, Arbeits-Zustand, Toast
+// --------------------------------------------------------------------------- //
+/** Das Pane-Wurzelelement traegt Tokens, Theme und den Arbeits-Zustand. */
+function pane(): HTMLElement {
+  return $('pane');
+}
+
+/**
+ * Theme-Sync (§6): dunkler Outlook-Hintergrund -> data-theme="dark" auf .pane.
+ * Hell ist der Standard OHNE Attribut. Fallback: prefers-color-scheme.
+ */
+function isDarkColor(hex: string): boolean {
+  const m = /^#?([0-9a-f]{6})$/i.exec((hex || '').trim());
+  if (!m) return false;
+  const n = parseInt(m[1], 16);
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  // Relative Luminanz (sRGB-Naeherung); < 0.5 => dunkel.
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 < 0.5;
+}
+
+function applyTheme(): void {
+  let dark: boolean | null = null;
+  try {
+    const t = Office.context?.officeTheme as { bodyBackgroundColor?: string } | undefined;
+    if (t?.bodyBackgroundColor) dark = isDarkColor(t.bodyBackgroundColor);
+  } catch {
+    /* officeTheme nicht verfuegbar -> Fallback unten */
+  }
+  if (dark === null && typeof matchMedia === 'function') {
+    dark = matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+  if (dark) pane().setAttribute('data-theme', 'dark');
+  else pane().removeAttribute('data-theme');
+}
+
+/**
+ * Arbeits-Zustand (§5): EINE Klasse am Pane-Wurzelelement steuert Aktivitaets-
+ * linie, Loop und das Deaktivieren des generierenden Buttons.
+ */
+function setWorking(on: boolean, title?: string, sub?: string): void {
+  pane().classList.toggle('is-working', on);
+  if (on && title) $('workingTitle').textContent = title;
+  if (on && sub) $('workingSub').textContent = sub;
+}
+
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+/** Kurze Bestaetigung unten im Pane (§3): 2,6 s, dann weg. */
+function toast(msg: string): void {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('on');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('on'), 2600);
+}
+
 function plainTextToHtml(text: string): string {
   // In ein Block-Element wrappen: es gibt Berichte, dass New Outlook "nackte"
   // Text-HTML-Bodies ohne umschliessendes Element beim Antwortfenster still
@@ -224,11 +281,14 @@ function setDraftHint(msg: string): void {
 }
 
 function renderAuditLog(): void {
-  const entries = gate
-    .getAuditLog()
+  const log = gate.getAuditLog();
+  const entries = log
     .map((r) => renderAuditEntry(r.approver, r.timestampIso, r.surface))
     .join('');
   $('auditLog').innerHTML = entries || '<li class="muted">Noch keine Freigabe protokolliert.</li>';
+  // Zugeklappte Zeile zeigt die Anzahl (§4.1.7).
+  const c = document.getElementById('auditCount');
+  if (c) c.textContent = ` · ${log.length} Freigabe${log.length === 1 ? '' : 'n'}`;
 }
 
 // --------------------------------------------------------------------------- //
@@ -250,6 +310,15 @@ function renderAuditLog(): void {
 async function onCreateDraft(): Promise<void> {
   setError('');
   setStatus('KI-Entwurf wird erzeugt und im Outlook-Antwortfenster geoeffnet …');
+  setWorking(true, 'Entwurf wird erstellt …', 'Wissensbasis wird gelesen · Stilprofil angewendet');
+  try {
+    await createDraftInner();
+  } finally {
+    setWorking(false);
+  }
+}
+
+async function createDraftInner(): Promise<void> {
   const mail = await readCurrentMail();
   const draft = await callDraft({
     mail,
@@ -300,6 +369,7 @@ async function onCreateDraft(): Promise<void> {
     `KI-Entwurf im Outlook-Antwortfenster geoeffnet (protokolliert: ${record.approver}). ` +
       'Bitte pruefen und selbst senden.'
   );
+  toast('Entwurf im Antwortfenster geöffnet');
 }
 
 /** Rendert die (kurze, stichpunktartige) Zusammenfassung: Stichpunkte im Vordergrund. */
@@ -539,9 +609,18 @@ function renderTaskProposalsUi(resp: TasksResponse): void {
 async function onExtractTasks(): Promise<void> {
   setError('');
   setStatus('Lese Mail und erkenne Aufgaben (KI) …');
-  const mail = await readCurrentMail();
-  const resp = await callTasks({ mail });
+  setWorking(true, 'Aufgaben werden erkannt …', 'Mailtext wird gelesen · Vorschläge werden geprüft');
+  let resp: TasksResponse;
+  try {
+    const mail = await readCurrentMail();
+    resp = await callTasks({ mail });
+  } finally {
+    setWorking(false);
+  }
   renderTaskProposalsUi(resp);
+  // Zaehler-Badge in der Werkzeugzeile (§4.1.6).
+  const c = document.getElementById('taskCount');
+  if (c) c.textContent = resp.tasks.length ? String(resp.tasks.length) : '';
   setStatus(
     resp.tasks.length
       ? `${resp.tasks.length} Aufgabenvorschlag(e). Je Aufgabe: Liste waehlen, bestaetigen, anlegen.`
@@ -722,17 +801,269 @@ async function onGenerateStyleFromSent(ta: HTMLTextAreaElement): Promise<void> {
 }
 
 // --------------------------------------------------------------------------- //
+// Firmen-Branding (Kunden-Kopfzeile) — 2026-09-05 aus dem Inline-<script> nach
+// hier verlagert: im PROD-Build verbietet die CSP 'unsafe-inline' fuer Skripte,
+// der Inline-Block lief dort also NIE (Zahnrad ohne Funktion, Branding nie
+// angewendet). Gebuendelt ('self') laeuft er in beiden Builds.
+// Speichert Firmenname + Logo via RoamingSettings (Postfach) mit
+// localStorage-Fallback. "EmailAssistant" bleibt fix.
+// --------------------------------------------------------------------------- //
+const BRANDING_KEY = 'emailassistant.branding';
+
+type Branding = { company?: string; logo?: string; brandbar?: boolean };
+
+function readBranding(): Branding {
+  try {
+    const v = Office.context?.roamingSettings?.get(BRANDING_KEY);
+    if (v) return v as Branding;
+  } catch {
+    /* RoamingSettings nicht verfuegbar -> localStorage */
+  }
+  try {
+    return JSON.parse(localStorage.getItem(BRANDING_KEY) || 'null') || {};
+  } catch {
+    return {};
+  }
+}
+
+function persistBranding(data: Branding): void {
+  try {
+    localStorage.setItem(BRANDING_KEY, JSON.stringify(data));
+  } catch {
+    /* Storage gesperrt -- Roaming bleibt der Versuch unten */
+  }
+  try {
+    const rs = Office.context?.roamingSettings;
+    if (rs) {
+      rs.set(BRANDING_KEY, data);
+      rs.saveAsync(() => undefined);
+    }
+  } catch {
+    /* best-effort */
+  }
+}
+
+function applyBranding(data: Branding): void {
+  const name = (data.company || '').trim();
+  const nameEl = document.getElementById('brandCompany');
+  const img = document.getElementById('brandLogoImg') as HTMLImageElement | null;
+  if (nameEl) nameEl.textContent = name || 'Ihr Unternehmen';
+  if (img) {
+    img.src = data.logo || '';
+    img.alt = name ? `${name} Logo` : '';
+  }
+  // Kunden-Kopfzeile ein/aus (§4: ist sie aus, bleibt nur das Zahnrad oben).
+  pane().classList.toggle('has-brandbar', !!data.brandbar);
+  const n = document.getElementById('setCompanyName') as HTMLInputElement | null;
+  if (n) n.value = name;
+  const u = document.getElementById('setCompanyLogoUrl') as HTMLInputElement | null;
+  if (u) u.value = data.logo && /^https?:/i.test(data.logo) ? data.logo : '';
+  const cb = document.getElementById('setBrandbarOn') as HTMLInputElement | null;
+  if (cb) cb.checked = !!data.brandbar;
+}
+
+/** Liest die Branding-Eingaben (inkl. optionaler Datei) und liefert sie zurueck. */
+function brandingFromInputs(cb: (d: Branding) => void): void {
+  const name = (document.getElementById('setCompanyName') as HTMLInputElement | null)?.value || '';
+  const url = (document.getElementById('setCompanyLogoUrl') as HTMLInputElement | null)?.value || '';
+  const on = !!(document.getElementById('setBrandbarOn') as HTMLInputElement | null)?.checked;
+  const fileInput = document.getElementById('setCompanyLogoFile') as HTMLInputElement | null;
+  const file = fileInput?.files?.[0];
+  if (file) {
+    const r = new FileReader();
+    r.onload = () => cb({ company: name, logo: String(r.result), brandbar: on });
+    r.readAsDataURL(file);
+    return;
+  }
+  cb({ company: name, logo: url.trim() || readBranding().logo || '', brandbar: on });
+}
+
+function initBrandingSettings(): void {
+  applyBranding(readBranding());
+  // Bestands-Hooks (versteckt): identische Semantik wie zuvor im Inline-Script.
+  $('btnApplyBranding').addEventListener('click', () => {
+    brandingFromInputs((data) => {
+      persistBranding(data);
+      applyBranding(data);
+    });
+  });
+  $('btnResetBranding').addEventListener('click', () => {
+    const empty: Branding = { company: '', logo: '', brandbar: false };
+    persistBranding(empty);
+    applyBranding(empty);
+    const f = document.getElementById('setCompanyLogoFile') as HTMLInputElement | null;
+    if (f) f.value = '';
+  });
+}
+
+// --------------------------------------------------------------------------- //
+// Einstellungen: Tabs + EIN Speichern fuer alle Tabs (DESIGN-UMBAU.md §4.6)
+//
+// Die bisherigen drei Uebernehmen/Zuruecksetzen-Paare bleiben als VERSTECKTE
+// Buttons im DOM und behalten ihre Handler -- die Speichern-Leiste loest sie aus.
+// So aendert sich die Bedienung, aber keine Logik und keine Invariante.
+// --------------------------------------------------------------------------- //
+const SETTINGS_FIELDS = ['setStyleProfile', 'setSignature', 'setCompanyName', 'setCompanyLogoUrl'];
+let settingsBaseline: Record<string, string> = {};
+
+function snapshotSettings(): Record<string, string> {
+  const snap: Record<string, string> = {};
+  for (const id of SETTINGS_FIELDS) {
+    const el = document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement | null;
+    snap[id] = el?.value ?? '';
+  }
+  const cb = document.getElementById('setBrandbarOn') as HTMLInputElement | null;
+  snap['setBrandbarOn'] = cb?.checked ? '1' : '';
+  return snap;
+}
+
+function reflectSettingsChanges(): void {
+  const now = snapshotSettings();
+  const n = Object.keys(now).filter((k) => now[k] !== settingsBaseline[k]).length;
+  const el = document.getElementById('settingsChanges');
+  if (el) el.textContent = n === 0 ? 'Keine Änderungen' : `${n} Änderung${n === 1 ? '' : 'en'}`;
+}
+
+function restoreSettings(snap: Record<string, string>): void {
+  for (const id of SETTINGS_FIELDS) {
+    const el = document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement | null;
+    if (el) el.value = snap[id] ?? '';
+  }
+  const cb = document.getElementById('setBrandbarOn') as HTMLInputElement | null;
+  if (cb) cb.checked = !!snap['setBrandbarOn'];
+}
+
+function selectTab(tabId: string): void {
+  const tabs = Array.from(document.querySelectorAll<HTMLElement>('.tabs .tab'));
+  for (const t of tabs) {
+    const on = t.id === tabId;
+    t.setAttribute('aria-selected', on ? 'true' : 'false');
+    const sec = document.getElementById(t.dataset.tab || '');
+    if (sec) (sec as HTMLElement).hidden = !on;
+  }
+}
+
+function initSettingsUi(): void {
+  const overlay = $('settingsOverlay');
+  const gear = $('btnSettings');
+
+  const open = (): void => {
+    overlay.hidden = false;
+    settingsBaseline = snapshotSettings();
+    reflectSettingsChanges();
+    (document.getElementById('setStyleProfile') as HTMLTextAreaElement | null)?.focus();
+  };
+  const close = (): void => {
+    overlay.hidden = true;
+    gear.focus();
+  };
+
+  gear.addEventListener('click', open);
+  $('btnSettingsClose').addEventListener('click', close);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !overlay.hidden) close();
+  });
+
+  for (const t of Array.from(document.querySelectorAll<HTMLElement>('.tabs .tab'))) {
+    t.addEventListener('click', () => selectTab(t.id));
+  }
+
+  for (const id of [...SETTINGS_FIELDS, 'setBrandbarOn', 'setCompanyLogoFile']) {
+    const el = document.getElementById(id);
+    el?.addEventListener('input', reflectSettingsChanges);
+    el?.addEventListener('change', reflectSettingsChanges);
+  }
+
+  // EIN Speichern fuer alle Tabs: loest die unveraenderten Bestands-Handler aus.
+  $('btnSettingsSave').addEventListener('click', () => {
+    ($('btnApplyStyle') as HTMLButtonElement).click();
+    ($('btnApplySignature') as HTMLButtonElement).click();
+    ($('btnApplyBranding') as HTMLButtonElement).click();
+    settingsBaseline = snapshotSettings();
+    reflectSettingsChanges();
+    toast('Einstellungen gespeichert');
+  });
+
+  // Verwerfen: Felder auf den Stand beim Oeffnen zuruecksetzen (nichts speichern).
+  $('btnSettingsDiscard').addEventListener('click', () => {
+    restoreSettings(settingsBaseline);
+    reflectSettingsChanges();
+    setStatus('Änderungen verworfen.');
+  });
+
+  // Zuruecksetzen: leert Stilprofil, Signatur und Branding dauerhaft.
+  $('btnSettingsReset').addEventListener('click', () => {
+    ($('btnResetStyle') as HTMLButtonElement).click();
+    ($('btnResetSignature') as HTMLButtonElement).click();
+    ($('btnResetBranding') as HTMLButtonElement).click();
+    settingsBaseline = snapshotSettings();
+    reflectSettingsChanges();
+    toast('Einstellungen zurückgesetzt');
+  });
+
+  selectTab('tabStyle');
+}
+
+// --------------------------------------------------------------------------- //
+// Erster Start (§4.7) und Verfassen-Modus (§4.5)
+// --------------------------------------------------------------------------- //
+/**
+ * Zeigt den Erste-Schritte-Screen, solange NICHTS eingerichtet ist.
+ * Bewusst OHNE neuen Speicherzustand: der Zustand wird aus den bestehenden
+ * Stores abgeleitet (Stilprofil / Signatur / Branding). „Später" gilt nur fuer
+ * diese Sitzung -- sobald etwas eingerichtet ist, verschwindet der Screen von
+ * selbst und kommt nie wieder.
+ */
+function initFirstRun(): void {
+  const brand = readBranding();
+  const nothingSetUp = !styleProfile && !signature && !(brand.company || brand.logo);
+  const box = document.getElementById('firstRun');
+  if (!box) return;
+  const show = (on: boolean): void => {
+    box.hidden = !on;
+    pane().classList.toggle('is-firstrun', on);
+  };
+  show(nothingSetUp);
+  $('btnFirstRunSetup').addEventListener('click', () => {
+    show(false);
+    ($('btnSettings') as HTMLButtonElement).click();
+  });
+  $('btnFirstRunSkip').addEventListener('click', () => show(false));
+}
+
+/**
+ * Verfassen-Modus (§4.5): keine eingegangene Mail -> keine Zusammenfassung.
+ * Die Hauptaktion heisst dort „Entwurf erstellen". Struktur bleibt sonst gleich.
+ * (Die im Spec zusaetzlich beschriebenen Felder „Worum geht es?" / Absicht-Chips /
+ * Stichworte waeren neue Funktionen und sind in diesem Schritt ausgenommen.)
+ */
+function applyComposeMode(): void {
+  if (detectedSurface !== 'compose') return;
+  const summary = document.getElementById('panelSummary');
+  if (summary) summary.hidden = true;
+  $('btnCreateDraft').textContent = '✦ Entwurf erstellen';
+  const sub = document.getElementById('btnSummary') as HTMLButtonElement | null;
+  if (sub) sub.disabled = true;   // ohne eingegangene Mail sinnlos
+}
+
+// --------------------------------------------------------------------------- //
 // Initialisierung
 // --------------------------------------------------------------------------- //
-function wireButton(id: string, handler: () => void | Promise<void>): void {
+function wireButton(
+  id: string,
+  handler: () => void | Promise<void>,
+  working?: { title: string; sub: string }
+): void {
   const btn = $(id) as HTMLButtonElement;
   btn.addEventListener('click', async () => {
     btn.disabled = true;
+    if (working) setWorking(true, working.title, working.sub);
     try {
       await handler();
     } catch (e) {
       setError(`Fehler: ${(e as Error).message ?? e}`);
     } finally {
+      if (working) setWorking(false);
       btn.disabled = false;
     }
   });
@@ -740,6 +1071,26 @@ function wireButton(id: string, handler: () => void | Promise<void>): void {
 
 Office.onReady((info) => {
   setStatus(`Bereit. Host: ${info.host ?? '(unbekannt)'} | Platform: ${info.platform ?? '(unbekannt)'}`);
+
+  // Theme zuerst: sonst blitzt das helle Standard-Theme im dunklen Outlook auf.
+  applyTheme();
+  try {
+    // Office-Theme-Wechsel zur Laufzeit nachziehen (falls der Client es meldet).
+    const mb = Office.context?.mailbox as unknown as {
+      addHandlerAsync?: (ev: unknown, h: () => void) => void;
+    };
+    const ev = (Office.EventType as unknown as { OfficeThemeChanged?: unknown })?.OfficeThemeChanged;
+    if (ev && typeof mb?.addHandlerAsync === 'function') mb.addHandlerAsync(ev, applyTheme);
+  } catch {
+    /* Client kennt das Ereignis nicht -- Fallback bleibt prefers-color-scheme */
+  }
+  if (typeof matchMedia === 'function') {
+    try {
+      matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+    } catch {
+      /* aeltere WebViews ohne addEventListener auf MediaQueryList */
+    }
+  }
 
   if (info.host !== Office.HostType.Outlook) {
     setError(`Warnung: Unerwarteter Host "${info.host}". Add-in inaktiv.`);
@@ -761,18 +1112,30 @@ Office.onReady((info) => {
     detectedSurface === 'reply' ? 'Modus: Lesen (Antwort)' : 'Modus: Verfassen';
 
   wireButton('btnCreateDraft', onCreateDraft);
-  wireButton('btnSummary', onSummary);
-  wireButton('btnCategorize', onCategorize);
+  wireButton('btnSummary', onSummary, {
+    title: 'Zusammenfassung wird erstellt …',
+    sub: 'Mailtext wird gelesen',
+  });
+  wireButton('btnCategorize', onCategorize, {
+    title: 'Mail wird kategorisiert …',
+    sub: 'Kategorie und Dringlichkeit werden bestimmt',
+  });
   wireButton('btnExtractTasks', onExtractTasks);
   wireButton('btnGraphTest', onGraphTest);
 
   initStyleSettings();
   initSignatureSettings();
+  initBrandingSettings();
+  initSettingsUi();
+  // Nach den Stores: der Erste-Start-Screen leitet seinen Zustand aus ihnen ab.
+  initFirstRun();
+  applyComposeMode();
 
   renderAuditLog();
   renderCrmAudit();
 
   // Zusammenfassung direkt einmalig laden (deterministisch, ohne simulierten
   // Klick/Polling). Fire-and-forget: blockiert die Initialisierung nicht.
-  void autoSummarizeOnce();
+  // Im Verfassen-Modus gibt es keine eingegangene Mail -> kein Aufruf.
+  if (detectedSurface !== 'compose') void autoSummarizeOnce();
 });

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   GENERIERT aus manifest.template.xml (addin-developer / WS-B) - NICHT von Hand editieren.
-  Der host-abhaengige Teil ist der Platzhalter emailassistdevwebetadaf.z1.web.core.windows.net (Host OHNE Schema, z. B. der
+  Der host-abhaengige Teil ist der Platzhalter localhost:3000 (Host OHNE Schema, z. B. der
   Dev-Host mit Port oder der Static-Website-Endpoint). Erzeugung via
   `node scripts/build-manifest.cjs` (env ADDIN_HOST, Default = Dev-Host).
   GUID (Id) bleibt UNVERAENDERT - sonst gilt es als anderes Add-in.
@@ -18,12 +18,12 @@
   <DefaultLocale>de-DE</DefaultLocale>
   <DisplayName DefaultValue="PL-EmailAssistant"/>
   <Description DefaultValue="KI-Antwort mit Vier-Augen-Freigabe"/>
-  <IconUrl DefaultValue="https://emailassistdevwebetadaf.z1.web.core.windows.net/assets/icon-80.png"/>
-  <HighResolutionIconUrl DefaultValue="https://emailassistdevwebetadaf.z1.web.core.windows.net/assets/icon-80.png"/>
-  <SupportUrl DefaultValue="https://emailassistdevwebetadaf.z1.web.core.windows.net"/>
+  <IconUrl DefaultValue="https://localhost:3000/assets/icon-80.png"/>
+  <HighResolutionIconUrl DefaultValue="https://localhost:3000/assets/icon-80.png"/>
+  <SupportUrl DefaultValue="https://localhost:3000"/>
 
   <AppDomains>
-    <AppDomain>emailassistdevwebetadaf.z1.web.core.windows.net</AppDomain>
+    <AppDomain>localhost:3000</AppDomain>
   </AppDomains>
 
   <Hosts>
@@ -39,13 +39,13 @@
   <FormSettings>
     <Form xsi:type="ItemRead">
       <DesktopSettings>
-        <SourceLocation DefaultValue="https://emailassistdevwebetadaf.z1.web.core.windows.net/taskpane.html"/>
+        <SourceLocation DefaultValue="https://localhost:3000/taskpane.html"/>
         <RequestedHeight>450</RequestedHeight>
       </DesktopSettings>
     </Form>
     <Form xsi:type="ItemEdit">
       <DesktopSettings>
-        <SourceLocation DefaultValue="https://emailassistdevwebetadaf.z1.web.core.windows.net/taskpane.html"/>
+        <SourceLocation DefaultValue="https://localhost:3000/taskpane.html"/>
       </DesktopSettings>
     </Form>
   </FormSettings>
@@ -117,12 +117,12 @@
     </Hosts>
     <Resources>
       <bt:Images>
-        <bt:Image id="Icon.16" DefaultValue="https://emailassistdevwebetadaf.z1.web.core.windows.net/assets/icon-16.png"/>
-        <bt:Image id="Icon.32" DefaultValue="https://emailassistdevwebetadaf.z1.web.core.windows.net/assets/icon-32.png"/>
-        <bt:Image id="Icon.80" DefaultValue="https://emailassistdevwebetadaf.z1.web.core.windows.net/assets/icon-80.png"/>
+        <bt:Image id="Icon.16" DefaultValue="https://localhost:3000/assets/icon-16.png"/>
+        <bt:Image id="Icon.32" DefaultValue="https://localhost:3000/assets/icon-32.png"/>
+        <bt:Image id="Icon.80" DefaultValue="https://localhost:3000/assets/icon-80.png"/>
       </bt:Images>
       <bt:Urls>
-        <bt:Url id="Taskpane.Url" DefaultValue="https://emailassistdevwebetadaf.z1.web.core.windows.net/taskpane.html"/>
+        <bt:Url id="Taskpane.Url" DefaultValue="https://localhost:3000/taskpane.html"/>
       </bt:Urls>
       <bt:ShortStrings>
         <bt:String id="GroupLabel" DefaultValue="EmailAssistant"/>

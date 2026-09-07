@@ -1,7 +1,397 @@
 # ▶ SESSION-HANDOFF — hier weiterarbeiten
 
-**Stand:** 2026-07-07 · **Rolle:** Project-Coordinator · **Pilot-Integration LÄUFT (zentral bereitgestellt)**
+**Stand:** 2026-09-05 · **Rolle:** Project-Coordinator · **Pilot-Integration LÄUFT (zentral bereitgestellt)** ·
+### ▶ HIER MORGEN WEITERMACHEN (Stand 2026-09-05, abends)
+
+**Aktuelles Thema: Design-Umbau „Signature" ist gebaut, aber NICHT deployt.** In Outlook sieht
+noch alles aus wie vorher. Der nächste Schritt ist der Upload auf den Static-Host — er hängt an
+**einer** Sache: `az login` scheitert mit „no subscription for this account".
+→ Erster Handgriff morgen: `az login --tenant d04b30c6-8122-4f1b-b1a7-588420b2be02` mit dem
+**Arbeitskonto**. Details, Ursachen-Kandidaten und die Warnung zum zentral bereitgestellten Host
+stehen im Abschnitt „STAND 2026-09-05 (5)" direkt unten. Deploy-Skript liegt fertig unter
+`addin/scripts/deploy-frontend.ps1`.
+Vorschau der neuen Oberfläche (kein Outlook-Screenshot):
+https://claude.ai/code/artifact/11f0db80-bcdb-45b2-bffe-1d73fd960325
+
+**Daneben, unverändert:** Der Bedrock-Pivot ist am 2026-09-05 **gestoppt** (Kunde hat kein eigenes
+AWS-Konto → Betriebsmodell A trug nicht). Maßgeblich ist der Azure-EU-Weg (Add-In → Azure Function
+GWC → Mistral-Large-3), **Ist = Ziel**. `docs/Bedrock-Pivot-Plan.md` ist eingemottet.
+**Die eigentlichen Pilot-Blocker sind weiterhin nicht-technisch:** Ratifizierung des
+Qualitäts-Gates (Guard/DSB) und **DSFA (E2)** — s. `docs/Pilot-Restliste.md`.
 *Diese Datei zuerst lesen. Sie überlebt `/compact` und Session-Wechsel.*
+
+## 🟡 STAND 2026-09-05 (5) — DESIGN-UMBAU „Signature": Optik-Grundlage steht, Screens teilweise
+
+Vorlage: `C:\Users\User\Downloads\DESIGN-UMBAU.md` (Variante B · Signature). **Nur Optik/Bedien-
+struktur — keine Funktion entfernt, keine neue Funktion gebaut.**
+
+**Umgesetzt (Spec-Schritte 8.1, 8.2, 4.1, 4.2-Zustand, 4.6):**
+- **Tokens + Theme:** neu `addin/public/pl-tokens.css` (Token-Block WÖRTLICH aus §2, auf `.pane`,
+  nicht `:root`) + `addin/public/pl-components.css`. Der alte 350-Zeilen-Inline-`<style>` ist weg;
+  **kein Hex-Wert mehr außerhalb von pl-tokens.css**. Theme-Sync aus `Office.context.officeTheme`
+  (Luminanz < 0.5 → `data-theme="dark"` am `.pane`), `OfficeThemeChanged` abonniert, Fallback
+  `prefers-color-scheme`. CopyPlugin liefert beide Dateien nach `dist` (CSP `style-src 'self'` deckt sie).
+- **Rahmen:** Kopfzeile (Verlaufs-Kachel mit ∞, „EmailAssistant", echtes Cog-SVG) → Aktivitätslinie
+  → Inhalt → Fuß mit Wortmarke „persona**Link**" (Verlauf nur auf „Link") und „● EU · Frankfurt ·
+  Vier-Augen". Kunden-Kopfzeile als zuschaltbare `.has-brandbar`.
+- **Übersicht (4.1):** Kategorie-Zeile → Zusammenfassungs-Karte mit KI-Badge → **genau ein**
+  Verlaufs-Button „✦ Antwort entwerfen" → Werkzeugzeile (Aufgaben mit Zähler · Zusammenfassung ·
+  Kategorisieren, drei gleich breite neutrale Buttons) → Vier-Augen-Protokoll als `<details>` mit
+  Freigabe-Zähler → Fuß.
+- **Arbeits-Zustand (4.2):** EINE Klasse `is-working` am `.pane` steuert Aktivitätslinie,
+  Infinity-Loop (`pathLength="100"`, Werte exakt aus §2) und das Deaktivieren des Verlaufs-Buttons.
+- **Einstellungen (4.6):** Tabs (Stilprofil · Signatur · Branding · Diagnose) + feste Speichern-
+  Leiste mit Änderungszähler, Verwerfen und Zurücksetzen. **Ein Speichern für alle Tabs.** Die drei
+  bisherigen Übernehmen/Zurücksetzen-Paare bleiben als **versteckte Hooks** im DOM und behalten ihre
+  Handler — die Leiste löst sie aus. So ändert sich die Bedienung, aber **keine Logik und keine
+  Invariante**.
+- Toast, Fokusringe, Container Queries (<340 px Icons, ≥560 px zweispaltig), `prefers-reduced-motion`.
+
+**🔴 Zwei Bestandsfehler dabei gefunden und behoben:**
+1. **Die Inline-`<script>`-Blöcke liefen im PROD-Build nie.** Die CSP setzt dort
+   `script-src 'self'` OHNE `'unsafe-inline'`. Betroffen waren Firmen-Branding UND das Öffnen des
+   Einstellungs-Overlays — **das Zahnrad war im Produktions-Build funktionslos**. Beide sind jetzt
+   in `taskpane.ts` (gebündelt = `'self'`). In der Task-Pane-UI-Proof verankert (L2).
+2. **`addin/test/proof_manifest.cjs` Check 5b war seit dem 2026-08-25 still rot** — die CSP brachte
+   ein ZWEITES `isDev` ins Template, der Check ankerte aber auf dem ersten Vorkommen. Empirisch
+   gegen den Original-Kopf verifiziert (nicht vermutet), Anker korrigiert. Die Behauptung
+   „addin 12/12 Suiten grün" war damit seit zwei Wochen überholt.
+
+**Nachweis:** `npx tsc --noEmit` sauber · `npm run proof` **komplett grün** (inkl. neuer Hooks im
+DOM-Shim) · `tests/proof_taskpane_ui.cjs` grün · `npm run build` (Prod) kompiliert · pytest
+**267 passed, 2 skipped** · `pl-tokens.css`/`pl-components.css` landen in `dist`.
+
+**✅ ENTSCHIEDEN 2026-09-05 (User): §4.3 „Entwurf geöffnet" entfällt — „Direkt öffnen" bleibt.**
+Keine Entwurfs-Vorschaukarte, keine Feinschliff-Chips („Kürzer/Formeller/…"), keine „Basiert auf:"-
+Quellen-Chips. Der Entwurf öffnet sich weiterhin unmittelbar im Outlook-Antwortfenster, die
+Vier-Augen-Freigabe bleibt technisch dort, wo sie seit dem 2026-07-08 liegt (ReleaseGate →
+`gate.insert` als einziger Schreibpfad). **Damit ist der Compliance-Konflikt vom Tisch — es war
+keine Design-, sondern eine Freigabe-Ort-Frage, und der Ort bleibt unverändert.** Kein erneutes
+Guard-Verdikt nötig.
+
+**Danach zusätzlich umgesetzt:**
+- **Verfassen-Modus (4.5, soweit ohne neue Funktionen):** Im Compose-Fenster entfällt die
+  Zusammenfassung (es gibt keine eingegangene Mail — der Auto-Aufruf unterbleibt jetzt ganz statt
+  ins Leere zu laufen), „Zusammenfassung" ist deaktiviert, die Hauptaktion heißt „✦ Entwurf
+  erstellen". **Nicht gebaut:** „Worum geht es?"-Feld, Absicht-Chips, Stichwortfeld — das wären
+  neue Funktionen samt neuem `/draft`-Parameter (§7).
+- **Erster Start (4.7):** Wortmarke groß, ein Satz, drei nummerierte Schritte, Verlaufs-Button
+  „Einrichten" (öffnet die Einstellungen) + neutral „Später". **Bewusst ohne neuen
+  Speicherzustand:** der Screen erscheint nur, solange *nichts* eingerichtet ist (kein Stilprofil,
+  keine Signatur, kein Branding), und verschwindet dauerhaft, sobald etwas gesetzt ist. „Später"
+  gilt nur für die laufende Sitzung.
+- **Aufgaben (4.4):** über die neuen Komponenten-Styles abgedeckt (Karte, KI-Badge, Feldzeilen,
+  gedämpfte Frist, neutrale Bestätigen-Buttons). **Bewusst NICHT** auf einen einzelnen
+  Verlaufs-Button „In Microsoft To Do anlegen" umgestellt: die Anlage ist pro Aufgabe an eine
+  eigene Bestätigung samt manueller Listenwahl gebunden (No-Auto-Create). Ein Sammel-Button würde
+  mit einem Klick mehrere Aufgaben anlegen und die Invariante aufweichen.
+
+**❌ BEWUSST NICHT umgesetzt — Spec verlangt Funktionen, die es nicht gibt:**
+Der Spec ist gegen die **Designstudie** geschrieben, nicht gegen den Ist-Stand, und widerspricht
+sich darin: §4 beschreibt Screens mit Absicht-Chips, Stichwortfeld, „Termin erkannt" + Kalender-
+eintrag, Werkzeugen „Ablegen"/„Thread", Quellen-Chips „Basiert auf:", Aufgaben-Zuweisung,
+Verfassen-Modus (4.5), Erstem Start (4.7) und einem Automatik-Tab — **§7 verbietet aber ausdrücklich
+neue Funktionen in diesem Schritt**. Diese Teile sind ausgelassen und hier gelistet, nicht still
+übergangen.
+- **Manifest-Icons** (16/32/64/80/128 px, Verlaufs-Kachel + weißer Loop) — PNGs kann ich hier nicht
+  erzeugen; Design-/User-Schritt.
+- **Screenshots** unter `docs/screens/` in Hell und Dunkel — nur im echten Outlook möglich (User-Schritt,
+  wie die übrigen „echter Outlook-Klick"-Abnahmen).
+- Der Spec verweist auf `personalink_website_v1-3.zip → asst.css` als Referenz-CSS: **liegt hier
+  nicht vor** (`website-paket-personalink.zip` ist eine ältere Fassung mit anderen Fonts). Die
+  Komponenten sind daher direkt aus dem Token-Block §2 gebaut — der ohnehin als alleinige Quelle gilt.
+- Spec §6 nennt „Lambda in Frankfurt" als Backend: **existiert nicht** (Pivot gestoppt, s. u.). Die
+  API-Aufrufe gehen unverändert an die Azure Function — für die UI ohne Folge.
+- **Abbrechen** in 4.2 ist visuell da, bricht den Request aber noch nicht wirklich ab; dafür braucht
+  `backendClient.ts` einen `AbortController` (kleine Funktionsänderung → bewusst nicht ohne Auftrag).
+
+**🔴 NICHT DEPLOYT — HIER GEHT ES WEITER.** Der Umbau liegt nur lokal (`addin/dist`, gebaut am
+2026-09-05). Der Static-Host `emailassistdevwebetadaf.z1.web.core.windows.net` liefert weiterhin die
+ALTE Fassung — **in Outlook ist nichts verändert**.
+
+**Blocker (Stand 2026-09-05 abends): Azure-Anmeldung.**
+- ✅ **Azure CLI ist inzwischen installiert** (2.90.0, `C:\Program Files\Microsoft SDKs\Azure\CLI2\wbin\az.cmd`).
+  Achtung: Terminals, die vorher offen waren, kennen den PATH-Eintrag nicht — vollen Pfad nutzen
+  oder neues Fenster öffnen.
+- 🔴 **`az login` schlägt fehl: „no subscription for this account".** Die CLI legt bei einem Konto
+  ohne Subscription gar keinen Kontext an → `az account show` meldet danach wieder „run az login".
+  Es ist also KEIN Konto gespeichert.
+- **Nächster Versuch:** gezielt gegen den Pilot-Tenant
+  `az login --tenant d04b30c6-8122-4f1b-b1a7-588420b2be02` mit dem **Arbeitskonto**
+  (Doku nennt `schneider@personalinkinnovations.com`), nicht mit einem privaten Konto.
+  Zum Eingrenzen sonst `az login --allow-no-subscriptions`, dann `az account tenant list`.
+- **Drei Kandidaten für die Ursache:** (1) falsches Konto; (2) richtiges Konto, aber ohne
+  Subscription-/RBAC-Rolle — für den keyless Upload wird **Storage Blob Data Contributor** auf
+  `emailassistdevwebetadaf` gebraucht; (3) die Azure-Umgebung hängt an einem anderen Zugang als das
+  M365-Konto (die Foundry-Ressource liegt ja auch in einer fremden RG `EServiceSchmidt`).
+- **Der Login ist ein Nutzer-Schritt** — er öffnet einen Browser und ist aus der Agent-Shell heraus
+  nicht bedienbar.
+
+**⚠️ Vor dem Upload bewusst entscheiden (wurde dem Nutzer vorgelegt, noch offen):**
+- Der Host ist **zentral über das M365-Admin-Center bereitgestellt** → nach dem Upload sehen ALLE
+  Nutzer der Testgruppe die neue Oberfläche, nicht nur der Entwickler. Die Optik hat im echten
+  Outlook noch nie jemand gesehen. Alternative für einen risikofreien Erstblick: `npm start` +
+  Sideload statt Host-Upload.
+- **Es gibt kein Backup der Fassung, die aktuell auf dem Host liegt.** Wenn eine Rückfalloption
+  gewünscht ist, vor dem Upload `$web` herunterladen und wegsichern (nicht eingebaut).
+
+**Dafür neu: `addin/scripts/deploy-frontend.ps1`** (ASCII-only, kein BOM — die Mojibake-Falle aus dem
+Cleanup-Backlog ist damit umgangen; Parse geprüft). Baut mit `ADDIN_HOST`, lädt `dist/` keyless per
+`--auth-mode login` in `$web`, setzt `Cache-Control: no-cache` und macht einen Smoke-Test.
+Eingebaute Abbruchbedingungen gegen die drei realistischen Deploy-Fehler:
+1. Build ohne `ADDIN_HOST` → Manifeste zeigten auf `localhost:3000` (bricht ab).
+2. **`pl-tokens.css` / `pl-components.css` fehlen** → seit dem Umbau ist das CSS extern; ohne sie
+   lädt die Pane komplett ungestylt (bricht ab).
+3. `'$web'` unquoted → PowerShell expandiert es zur leeren Variable und der Upload landet im
+   Nirgendwo (im Skript korrekt gequotet).
+Der Smoke-Test prüft am Ende, ob der Host wirklich die neue `taskpane.html` liefert (verlinkt sie
+`pl-tokens.css`?) — nicht nur HTTP 200.
+
+**Manifest bleibt unverändert** (GUID, URLs, Struktur) → **keine Neu-Bereitstellung im
+M365-Admin-Center nötig**, nur Outlook neu starten.
+
+**Nächster Schritt — nur noch drei Dinge, alle außerhalb dessen, was hier headless geht:**
+1. **Abnahme im echten Outlook** (Hell/Dunkel, 340/420/640 px) + Screenshots nach `docs/screens/`.
+2. **Manifest-Icons** als PNG (Verlaufs-Kachel + weißer Loop) und im Manifest eintragen.
+3. **Entscheidung**, ob die noch fehlenden Screens aus §4 überhaupt gebaut werden sollen — sie
+   verlangen durchweg neue Funktionen (Absicht-Chips, Termin-/Kalender-Erkennung, „Ablegen"/
+   „Thread", Quellen-Chips, Aufgaben-Zuweisung, Automatik-Tab). §7 des Spec verbietet sie in
+   diesem Schritt; sie wären ein eigener Auftrag.
+
+---
+
+## ✅ STAND 2026-09-05 (4) — KEIN AWS-Konto beim Kunden → BEDROCK-PIVOT GESTOPPT, EU-Engine bleibt
+
+**Auskunft des Nutzers am 2026-09-05.** Das war die tragende, bis dahin ungeprüfte Annahme des
+gesamten Bedrock-Pivots. Sie ist widerlegt. **Der Pivot ist angehalten — vor der Nachfolge-
+Entscheidung keine Zeile Lambda bauen.**
+
+**Was damit wegfällt:**
+- **Der juristische Kern.** Ohne Kundenkonto ist PersonaLink für den KI-Teil **doch
+  Auftragsverarbeiter**. AVV mit dem Kunden + AWS als Subverarbeiter werden fällig — genau das,
+  was Betriebsmodell A vermeiden sollte.
+- **Die Begründung der Backend-Topologie-Entscheidung** („Azure raus aus dem Mailinhalts-Pfad",
+  Abschnitt (2)/(3) unten). Sie war mit A begründet; fällt A, steht sie zur Neubewertung.
+- **Die Kostenlogik.** Die Inferenz liefe auf PersonaLinks Rechnung. Aus der ct/Mail-Rechnung
+  wird eine **Preisfrage**, keine technische mehr.
+- **Das Tenant-Pinning aus Entscheidung 4 kehrt sich um:** statt „ein Kunde pro Lambda, Issuer
+  fest verdrahtet" bräuchte eine PersonaLink-eigene Lambda eine **Mandanten-Allowlist** — mehr
+  Isolationsverantwortung bei PersonaLink.
+
+**`CLAUDE.md` ist nachgezogen** — „Ziel-Architektur" beschreibt jetzt wieder den Azure-EU-Weg
+(Ist = Ziel), s. u. unter „Umgesetzt".
+
+**✅ ENTSCHIEDEN (User, 2026-09-05): Pivot stoppen — auf der bestehenden EU-Engine bleiben.**
+(Azure Function GWC → Mistral-Large-3, Foundry GWC.) Verworfen wurden: Lambda im
+PersonaLink-AWS-Konto (neues Konto, neue AVV-Kette, neue IaC, zweiter Auth-Pfad, Multi-Tenant-
+Isolation, laufende Kosten) und Bedrock per Key aus dem Azure-Backend (widerspräche Regel 4).
+
+**Begründung:** Der Pivot hatte genau eine tragende Begründung, und die ist entfallen. Übrig bliebe
+ein **Modellwechsel** (Mistral → Claude), für den es keinen Beleg gibt — das bestandene Absolut-Gate
+spricht dagegen.
+
+**Umgesetzt (nur Dokumentation, kein Code angefasst):**
+- `CLAUDE.md`: „Ziel-Architektur" auf den Azure-EU-Weg umgeschrieben (**Ist = Ziel**), mit einem
+  Kasten, der festhält, warum nicht AWS/Bedrock. Abschnitt „KI-Modelle" auf Mistral-Large-3 als
+  aktiv umgestellt; die `eu.`-Regel bleibt als **Bedingung für eine etwaige Reaktivierung** stehen.
+  Regel 4 präzisiert (schlüssellos = **Managed Identity/Entra**, nicht IAM). Regel 7
+  providerneutral formuliert. „Stand & Übergang (Ist ≠ Ziel)" → „Stand (Ist = Ziel)".
+- `docs/Bedrock-Pivot-Plan.md`: **⛔ EINGEMOTTET**-Kopf; Inhalt vollständig erhalten als Akte.
+- `docs/Bedrock-Provider.md`: als **INAKTIV** gekennzeichnet (Reaktivierungsanleitung).
+
+**Bewusst NICHT getan: der Bedrock-Code bleibt drin.** Der Provider ist funktionsfähig, getestet und
+kostet nichts, solange `AI_PROVIDER` ihn nicht wählt — Herausreißen wäre Risiko ohne Gegenwert. Der
+`eu.`-Guard und `tests/test_eu_model_prefix.py` laufen **weiterhin scharf mit**, damit eine spätere
+Reaktivierung nicht versehentlich an der EU-Zusage vorbeigeht.
+
+**Was aus der Arbeit dieser Sitzung bleibt:** Zwei-Modell-Split und Prompt-Caching sind
+Bedrock-spezifisch und lägen bei (1) **brach** — sie sind default-AUS bzw. rückwärtskompatibel,
+stören also nichts und stehen bereit, falls Bedrock später wiederkommt. Der Tier-Mechanismus
+(`llm_complete(tier=)`) ist providerneutral angelegt: sollte auf dem Azure-Pfad je ein
+Kostenhebel gebraucht werden, fehlt nur die Zuordnung eines zweiten Foundry-Deployments.
+
+---
+
+## 🟢 STAND 2026-09-05 (3) — Entscheidung 4 (Add-In→Lambda-Auth) getroffen · ALLE Design-Fragen durch
+
+**Entschieden (User), dokumentiert in `docs/Bedrock-Pivot-Plan.md` Entscheidung 4. Implementiert wird
+sie mit der Lambda (Plan-Schritt 2/3) — hier wurde bewusst KEIN Code geschrieben.**
+
+- **Token B wird wiederverwendet** (`api://<BACKEND_APP_ID>/access_as_user`), kein neues Entra-App,
+  kein neuer Scope. Grund: der NAA/MSAL-Pfad im Add-in ist erprobt, und Wiederverwendung spart
+  **den Admin-Consent pro Kunde** — der in diesem Projekt wiederholt der Blocker war (E11 offen).
+  Für das Add-in wird Plan-Schritt 3 damit zur **URL-Umstellung**, nicht zur Auth-Arbeit.
+  *Trade-off:* ein Token öffnet Settings-Store und Inferenz. Später trennbar per Konfiguration.
+- **Validierung im API-Gateway-JWT-Authorizer**, nicht in der Lambda: weist ab, bevor Compute
+  anfällt (Kostenbremse, Plan-Schritt 4); JWKS/Krypto bleiben bei AWS, wir liefern keinen eigenen
+  JWT-Code ins Kundenkonto; deklarativ im IaC → passt in die Ausliefer-Vorlage (Schritt 5).
+- **Geprüft wird der bestehende Vertrag**, nicht ein neuer: die 6 Regeln aus
+  `graph/Token-Contract.md` Sec. 2.1, wie `backend/auth.py::TokenValidator` sie heute umsetzt.
+- 🔴 **Tenant-Pinning ist Pflicht-Deploy-Parameter.** Der v2.0-Issuer ist tenant-spezifisch; die
+  Add-in-App ist mandantenfähig. Ohne Pinning auf den Kunden-Tenant könnte **jeder Tenant, der der
+  App je zugestimmt hat**, die Lambda dieses Kunden aufrufen — fremde Inferenz auf seiner
+  AWS-Rechnung und gegen seine Wissensbasis. Im Runbook nicht als Default führen.
+- **CORS gehört ins Runbook, nicht in die spätere Fehlersuche:** API Gateway muss den
+  Add-in-Host-Origin + Preflight für `Authorization` erlauben (vgl. die vier gestapelten
+  „Failed to fetch"-Ursachen, `docs/Fix-Failed-to-fetch-und-Funktionsabnahme.md`).
+
+**Damit sind alle Design-Entscheidungen des Pivots getroffen.** Offen ist nur noch Umsetzung — und
+die hängt weiterhin an der Kundenfrage „eigenes AWS-Konto mit Bedrock-Model-Access?".
+
+---
+
+## 🟢 STAND 2026-09-05 (2) — Zwei-Modell-Split + Prompt-Caching GEBAUT (Entscheidungen 2+3)
+
+Beides ist Engine-Arbeit und laut Plan-Tabelle pivot-fest — es wandert unverändert in die spätere
+Lambda, ist also keine Wegwerf-Arbeit und hing nicht an der AWS-Konto-Frage.
+
+**Zwei-Modell-Split (Entscheidung 2) — aktiv:**
+- `engine/llm.py`: `TIER_DRAFT`/`TIER_FAST` + `_bedrock_model_for_tier()`; `llm_complete(..., tier=)`
+  reicht durch. Neue Einstellung `bedrock_model_id_fast` (`BEDROCK_MODEL_ID_FAST`).
+- Auf `TIER_FAST` umgestellt: `summary.py`, `categorize.py`, `tasks.py`. **`style.py` bewusst nicht**
+  (keine Vorstufe laut Plan, einmalig pro Nutzer, prägt jeden Entwurf → Qualität vor Ersparnis).
+- **Rückwärtskompatibel:** kein Vorstufen-Modell konfiguriert → Fallback aufs Hauptmodell.
+- **Härtung:** Der `eu.`-Guard prüft jetzt das je Tier TATSÄCHLICH gewählte Modell — vorher hätte ein
+  Nicht-EU-Vorstufenmodell den Guard umgehen können. Fail-closed, mit Test.
+
+**Prompt-Caching (Entscheidung 3) — gebaut, aber DEFAULT AUS:**
+- `engine/draft.py::_reply_static_prefix()` (Rolle + Guardrails + Wissensbasis) + `cachePoint` in
+  `engine/llm.py::_bedrock_system_blocks()`. Prompt und Cache-Präfix stammen aus derselben Quelle.
+- **Compliance:** Gecacht wird nur der statische Kopf; der Mailinhalt steht im User-Turn und liegt
+  immer hinter dem Cache-Punkt — per Test abgesichert, dass er in KEINEM `system`-Block auftaucht.
+- **Nicht gecacht wird**, wenn RAG die Wissensbasis mailabhängig gefiltert hat (greift ab 6000 Zeichen
+  KB), wenn der Präfix unter Bedrocks Cache-Minimum liegt, oder wenn der Präfix nicht zum Prompt passt.
+- 🔴 **`BEDROCK_PROMPT_CACHE` bleibt AUS, bis ein echter Bedrock-Call den cachePoint bestätigt hat.**
+  Lehnt ein Modell den Block ab, bräche sonst jeder Entwurf. Beim Einschalten loggt `call_bedrock` die
+  Cache-Token-Zähler (reine Metadaten) — damit lässt sich die Wirkung erstmals **messen**.
+- ⚠️ **Die 2,8 → 0,85 ct/Mail sind weiterhin eine Erwartung, keine Messung.** Die Live-KB hat ~1850
+  Zeichen; der Präfix liegt damit nur knapp über dem Cache-Minimum (bei Haiku ist es höher).
+
+**Mitgezogen:** `bedrock_prompt_cache`/`bedrock_model_id_fast` in `backend/config.py` (+ `engine_cfg`),
+beide Config-Beispiele, `main.bicep`, `modules/functionapp.bicep`, `env/dev|pilot.bicepparam`.
+
+**Nachweis:** `pytest` **267 passed, 2 skipped** (vorher 257/2; **10 neue Tests**: Tier-Auswahl,
+Fallback, EU-Guard auf dem Vorstufen-Modell, cachePoint-Platzierung, Mailinhalt-Ausschluss, Default-AUS,
+Kurz-Präfix, Präfix-Drift, RAG-gefiltert → kein Cache, improve → kein Cache). Beide JSON-Beispiele
+gegen den Parser validiert.
+**NICHT verifiziert:** `az`/`bicep` sind auf diesem Rechner nicht installiert → die IaC-Änderungen sind
+**nicht compiler-geprüft**. Vor dem Deploy `az bicep build --file main.bicep` laufen lassen (erzeugt
+ohnehin die weiterhin ausstehende `main.json`). Die addin-Proof-Kette lief nicht — am Add-in wurde
+nichts geändert.
+
+**Sichtbare Wirkung heute: keine.** Produktion läuft weiter auf `azure_ai_inference` (Mistral); Tiers
+und Caching greifen ausschließlich im Bedrock-Pfad.
+
+---
+
+## 🟡 STAND 2026-09-05 — BEDROCK-PIVOT: Vorbereitung fertig, der eigentliche Umbau hat NICHT begonnen
+
+**Art dieses Eintrags:** Status-Audit (read-only, keine Code-Änderung). Anlass: Dieser Handoff endete
+bei 2026-07-15 und kannte den **Bedrock-Pivot vom 2026-08-28** überhaupt nicht — wer „START HIER"
+folgte, bekam einen um sechs Wochen veralteten Stand. Alles unten ist **im Code nachgeprüft**, nicht
+aus Statusnotizen übernommen.
+
+**Kanonische Dokumente für dieses Thema:** `docs/Bedrock-Pivot-Plan.md` (Fahrplan + offene
+Entscheidungen) · `docs/Bedrock-Provider.md` (Interim-Key-Pfad, Aktivierung, IaC).
+
+### ✅ Gebaut am 2026-08-28 (topologie-unabhängig, überlebt den Pivot)
+- `engine/llm.py::call_bedrock` — Bedrock über die **Converse-REST-API** (`urllib`, dependency-light);
+  `llm_complete` dispatcht bei `ai_provider == "bedrock"`. **Auth = INTERIM per API-Key (Bearer,
+  `AWS_BEARER_TOKEN_BEDROCK`)**, im Code-Header ausdrücklich als Interim markiert.
+- **EU-Datenresidenz fail-closed:** Runtime-Guard in `call_bedrock` (nur `eu.`-Inferenzprofile, kein
+  Opt-in) + Region-Guard in `backend/config.py` (Cloud + Nicht-EU-Region → `RuntimeError`) + Scan-Test
+  `tests/test_eu_model_prefix.py` (keine `global.`/`us.`/region-lose ID in Code/Config).
+- `backend/config.py`: `bedrock_region`/`bedrock_model_id`/`bedrock_api_key_secret_name`,
+  `resolve_bedrock_key()` (Key Vault VOR Env), Aufnahme in `engine_cfg()`; selbstheilende
+  Key-Auflösung pro Request in `app.py`.
+- **IaC verdrahtet:** `bedrock` in der `@allowed`-Liste von `aiProvider`, Parameter + App-Settings in
+  `main.bicep`/`modules/functionapp.bicep`, Einträge in `env/dev.bicepparam` + `env/pilot.bicepparam`.
+
+### ❌ NICHT gebaut — das ist der Umbau (Plan-Schritte 2–5)
+Per Code-/Verzeichnissuche am 2026-09-05 bestätigt, nicht vermutet:
+1. **Keine Lambda.** Kein `lambda/`-Verzeichnis, **kein `boto3`**, kein IAM-/SigV4-Pfad irgendwo im
+   Repo (einzige boto3-Treffer stehen in der Doku). Der Bedrock-Call geht weiterhin **aus dem
+   Azure-Backend mit ausgeliefertem Schlüssel** — das Gegenteil der Ziel-Architektur
+   („Betriebsmodell A", schlüssellos via IAM-Rolle im Kundenkonto).
+2. **Add-In ruft weiter das Backend**, nicht die Lambda (Plan-Schritt 3, Datenweg Add-In → Lambda →
+   Bedrock existiert nicht).
+3. ~~Prompt-Caching der Wissensbasis fehlt~~ → **✅ gebaut am 2026-09-05, default AUS** (s. Abschnitt
+   „STAND 2026-09-05 (2)" oben). Die ~2,8 → 0,85 ct/Mail sind weiterhin **nicht gemessen**.
+4. ~~Zwei-Modell-Split fehlt~~ → **✅ gebaut am 2026-09-05** (`TIER_DRAFT`/`TIER_FAST`,
+   `BEDROCK_MODEL_ID_FAST`; Vorstufen umgestellt).
+5. **Add-In→Lambda-SSO** (Office-SSO-Token, API-Gateway-Authorizer) nicht gebaut.
+
+### 🔴 Vorgelagerte Blocker — VOR dem Umbau zu klären
+- ~~Architektur-Divergenz ungeklärt (wichtigster Punkt)~~ → **KORREKTUR 2026-09-05: Die Divergenz
+  war bereits aufgelöst; die Erstfassung dieses Eintrags hat die Notiz im Pivot-Plan für aktuell
+  gehalten.** Tatsächlich stammt jene Notiz vom 2026-08-28 **11:28**, die Repo-`CLAUDE.md` wurde
+  **danach** (**11:35**) überarbeitet und enthält die Zusammenführung: „Ziel-Architektur
+  (**maßgeblich**)" = Lambda/Betriebsmodell A, Regel 4 „KI-Pfad ist schlüssellos (IAM)", Abschnitt
+  „Stand & Übergang" weist die Azure-Function als **Ist-Stand** aus. Eine zweite `CLAUDE.md`
+  existiert im Repo nicht. Die stale Notiz im Pivot-Plan ist als überholt markiert.
+- **✅ Verbliebene Teilfrage ENTSCHIEDEN 2026-09-05 (User): Backend-Topologie.** Das Azure-Backend
+  wird **aus dem Mailinhalts-Pfad herausgenommen**: Mailinhalt nur `Add-In → Kunden-Lambda →
+  Bedrock`, ausdrücklich **nicht** `Add-In → Azure → Lambda` (das machte PersonaLink wieder zum
+  Auftragsverarbeiter für Mailinhalte). Graph/CRM bleibt client-seitig; Wissensbasis wandert ins
+  Kundenkonto; das Azure-Backend behält den **Settings-Store** (`stil_profil`/`signatur`, mit AVV).
+  **Server-seitige Auto-Kategorisierung (Webhook) passt nicht zu Betriebsmodell A → geparkt**
+  (default-AUS und DSFA-gegated, kostet heute nichts). Volltext inkl. Kosten:
+  `docs/Bedrock-Pivot-Plan.md`; Kurzfassung in `CLAUDE.md` („Stand & Übergang").
+- **⚠️ Tragende, ungeprüfte Annahme:** dass der Kunde ein **eigenes AWS-Konto mit
+  Bedrock-Model-Access** halten will und kann. Für Mittelstand DE nicht selbstverständlich; im Repo
+  nirgends belegt, dass ein AWS-Konto existiert. **Vor Plan-Schritt 2 (Lambda) mit dem Kunden
+  klären** — sonst wird der Umbau gebaut und fällt danach um.
+- ~~Offene Design-Entscheidung „Converse vs. Messages"~~ → **✅ GESCHLOSSEN 2026-09-05 (Entscheidung
+  User): Converse bleibt.** Es war ein Wortlaut-, kein Compliance-Problem: Regel 7 meinte die
+  Abgrenzung gegen die **speichernden** APIs (Files/Batch/Code-Ausführung), nicht die Wahl zwischen
+  zwei zustandslosen Laufzeitaufrufen. **CLAUDE.md Regel 7 ist neu gefasst** (erlaubt: `Converse` +
+  `InvokeModel`) und regelt jetzt zusätzlich, dass **Prompt-Caching nur den statischen
+  System-/Wissensbasis-Block** umfassen darf — Cache-Punkt **vor** dem Mail-Inhalt, Mailinhalt nie im
+  Cache. Ohne diesen Zusatz hätte die präzisierte Regel 7 die geplante Entscheidung 3
+  (Prompt-Caching) verboten und Regel 1 („keine Caches") widersprochen. Begründung im Volltext:
+  `docs/Bedrock-Pivot-Plan.md`, Entscheidung 1. Kein Code geändert (der Code war bereits Converse).
+- **Kein Beleg für Plan-Schritt 1** (realer Bedrock-Testaufruf gegen `eu.anthropic.claude-sonnet-5`
+  zur Bestätigung von Modellzugang/Region). Der „funktionale Nachweis" in `docs/Bedrock-Provider.md`
+  ist auf Test-/Struktur-Ebene (Converse-POST wird korrekt gebaut, 401/403 leakt kein Token) —
+  **kein echter AWS-Call**. Nach der Projektregel „build OK ≠ funktioniert" steht dieser Nachweis aus.
+
+### Live-Stand (unverändert EU-Mistral)
+- Produktion/Dev laufen weiter auf **`azure_ai_inference`** (Mistral-Large-3, Foundry GWC).
+  `env/dev.bicepparam` **und** `env/pilot.bicepparam`: `aiProvider = 'azure_ai_inference'`,
+  `bedrockModelId = ''` (leer — ein bloßes Umschalten des Providers würde also noch nicht reichen).
+- **`main.json` nicht regeneriert** (mangels `az`/`bicep`). Vor jedem Deploy einmal
+  `az bicep build --file main.bicep` ausführen.
+
+### Nachweis (heute real ausgeführt)
+- `python -m pytest tests/` → **257 passed, 2 skipped** (15,7 s). Die Doku nannte 255/2 — Suite ist
+  seither leicht gewachsen, grün ist sie.
+- Nicht gelaufen: `addin`-Proof-Kette und `tsc` (nicht angefasst, kein Anlass).
+- **Hinweis Umgebung:** `git` ist auf diesem Rechner **nicht im PATH** → Historie/Commits ließen sich
+  nicht prüfen; alle Aussagen oben stammen aus dem Dateibestand. Das Repo liegt derzeit unter
+  `C:\Users\User\Downloads\Outlook-Add-In-EmailAssistant-extracted\…` (nach ZIP-Auspacken).
+
+### Nächster sinnvoller Schritt
+**Alle Design-Entscheidungen des Pivots sind durch** (1–4 + Backend-Topologie, alle 2026-09-05);
+2 und 3 sind gebaut. Offen ist nur noch die **Umsetzung** (Plan-Schritte 1–6).
+
+**Zuerst, weil es alles Weitere entwerten kann:** mit dem Kunden bestätigen, dass er ein **eigenes
+AWS-Konto mit Bedrock-Model-Access** hält (s. Annahme oben). Ein Telefonat, kein Entwicklungsschritt.
+
+**Parallel und topologie-unabhängig machbar:** Plan-Schritt 1 — realer Bedrock-Testaufruf gegen ein
+`eu.`-Inferenzprofil in `eu-central-1` (Interim-Key genügt). Bestätigt Modellzugang, Region **und**
+die exakte Inferenzprofil-ID (`aws bedrock list-inference-profiles --region eu-central-1`; die in
+Doku/Beispielen genutzte ID ist eine Annahme). ⚠️ **Vorgelagert und nirgends belegt:** ob überhaupt
+ein **AWS-Konto mit freigeschaltetem Bedrock-Model-Access** existiert. Falls nicht, ist DAS die
+erste Aufgabe, nicht der Testaufruf.
+
+Danach Schritte 2–5 aus `docs/Bedrock-Pivot-Plan.md`. *(Die vorziehbaren Engine-Teile —
+Prompt-Caching + Zwei-Modell-Split — sind am 2026-09-05 erledigt, s. Abschnitt „STAND 2026-09-05 (2)".)*
+
+**Unberührt:** Alle Invarianten (4-Augen/No-Auto-Send, KI-Kennzeichnung, keine Persistenz von
+Mailinhalt, kein PII-Logging) und die stehenden Gates (DSFA, BetrVG §87, Ratifizierung des
+EU-Qualitäts-Gates) gelten unverändert weiter — s. Abschnitte unten.
+
+---
 
 ## 🟢 STAND 2026-07-15 (2) — EU-Qualitäts-Gate BESTANDEN + Guardrails gehärtet + L2-Settings-Sync
 

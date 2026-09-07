@@ -109,11 +109,21 @@ console.log('\n[5] DEV-OVERRIDE prod-sauber (Template-Guard)');
     '5a taskpane.html wickelt Override in isDev-EJS-Bedingung'
   );
   // Der Override-Global liegt INNERHALB der Bedingung (vor dem schliessenden <% } %>).
-  const idxIf = tpl.indexOf('isDev');
+  // WICHTIG (Fix 2026-09-05): Es gibt MEHRERE isDev-Bedingungen im Template -- seit
+  // 2026-08-25 auch eine in der CSP-Meta ('unsafe-inline' nur im Dev-Build). Die
+  // frühere Fassung ankerte auf dem ERSTEN isDev-Vorkommen und mass daher gegen den
+  // CSP-Block: der Check war seitdem still rot, unabhaengig vom Override. Jetzt wird
+  // auf die Bedingung geankert, die den Override TATSAECHLICH umschliesst.
   const idxGlobal = tpl.indexOf('__EMAILASSISTANT_BACKEND_URL__');
-  const idxEnd = tpl.indexOf('<% }', idxIf);
+  const openRe = /<%\s*if\s*\(\s*htmlWebpackPlugin\.options\.isDev\s*\)\s*{\s*%>/g;
+  let idxIf = -1;
+  for (let m = openRe.exec(tpl); m; m = openRe.exec(tpl)) {
+    if (m.index < idxGlobal) idxIf = m.index;   // letzte oeffnende Bedingung davor
+    else break;
+  }
+  const idxEnd = tpl.indexOf('<% }', idxGlobal); // erstes Schliessen danach
   assert(
-    idxIf > 0 && idxGlobal > idxIf && idxEnd > idxGlobal,
+    idxGlobal > 0 && idxIf > -1 && idxEnd > idxGlobal,
     '5b Override-Global steht innerhalb der isDev-Bedingung'
   );
 }

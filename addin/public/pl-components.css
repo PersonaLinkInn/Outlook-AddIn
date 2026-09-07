@@ -1,0 +1,358 @@
+/* ===================================================================== *
+ * pl-components.css — Variante B "Signature"
+ *
+ * Komponenten des Task-Panes. NUR Tokens aus pl-tokens.css -- hier steht
+ * bewusst KEIN Hex-Wert (Abnahme-Checkliste DESIGN-UMBAU.md §8).
+ * Animiert wird ausschliesslich transform/opacity; Layout-Animationen
+ * (Hoehe/Breite/Abstand) sind verboten (§5).
+ * ===================================================================== */
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; }
+
+/* --------------------------------------------------------------- Rahmen */
+.pane {
+  display: flex; flex-direction: column; min-height: 100%;
+  background: var(--p-bg); color: var(--p-text);
+  -webkit-font-smoothing: antialiased;
+  container-type: inline-size;          /* Container Queries (§6) */
+}
+
+/* ------------------------------------------------------------- Kopfzeile */
+.pl-head {
+  display: flex; align-items: center; gap: var(--p-s3);
+  padding: var(--p-s3) var(--p-s4) var(--p-s2);
+  background: var(--p-bg);
+}
+.pl-tile {
+  flex: none; width: 26px; height: 26px; border-radius: var(--p-r);
+  background: var(--p-grad); color: var(--p-onbtn);
+  display: grid; place-items: center;
+}
+.pl-tile svg { width: 18px; height: 10px; display: block; }
+.pl-name { font-size: 14px; font-weight: 600; margin: 0; letter-spacing: .1px; }
+.pl-head-actions { margin-left: auto; display: flex; align-items: center; gap: var(--p-s1); }
+
+/* Kunden-Kopfzeile (Branding) -- optional, ueber .has-brandbar zuschaltbar (§6). */
+.pl-brandbar { display: none; align-items: center; gap: var(--p-s2);
+  padding: var(--p-s2) var(--p-s4) 0; }
+.pane.has-brandbar .pl-brandbar { display: flex; }
+.pl-brandbar img { width: 22px; height: 22px; object-fit: contain; border-radius: var(--p-r); }
+.pl-brandbar img[src=""] { display: none; }
+.pl-brandbar b { font-size: 12px; font-weight: 600; color: var(--p-text2); min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.icon-btn {
+  background: transparent; border: 1px solid transparent; color: var(--p-text2);
+  width: 28px; height: 28px; padding: 0; border-radius: var(--p-r);
+  display: grid; place-items: center; cursor: pointer;
+  transition: border-color var(--p-dur) var(--p-ease), color var(--p-dur) var(--p-ease);
+}
+.icon-btn svg { width: 16px; height: 16px; display: block; }
+.icon-btn:hover { border-color: var(--p-brand-h); color: var(--p-text); }
+
+/* --------------------------------------------------- Aktivitaetslinie (§3) */
+.line {
+  position: relative; height: 2px; flex: none;
+  background: var(--p-stroke); overflow: hidden;
+}
+.line::after {
+  content: ""; position: absolute; top: 0; bottom: 0;
+  width: 45%; left: -45%; background: var(--p-grad);
+  opacity: 0;
+}
+.pane.is-working .line::after { opacity: 1; animation: flow 1.5s linear infinite; }
+@keyframes flow { to { left: 100%; } }
+
+/* ------------------------------------------------------------- Inhalt */
+.pl-body {
+  flex: 1 1 auto; padding: var(--p-s3) var(--p-s4) var(--p-s4);
+  display: flex; flex-direction: column; gap: var(--p-s3);
+  animation: fadeIn var(--p-dur) var(--p-ease);
+}
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* ------------------------------------------------------------- Karten */
+.card {
+  background: var(--p-card); border: 1px solid var(--p-stroke);
+  border-radius: var(--p-rc); padding: var(--p-s3);
+}
+.card-h {
+  display: flex; align-items: center; gap: var(--p-s2);
+  font-size: 12px; font-weight: 600; color: var(--p-text2);
+  margin: 0 0 var(--p-s2);
+}
+.card p { margin: 0 0 var(--p-s1); }
+.card p:last-child { margin-bottom: 0; }
+.soft { background: var(--p-bg2); }
+
+/* KI-Badge (§3) -- Transparenzpflicht EU AI Act, darf nie ausgeblendet werden. */
+.badge, .ki-mark {
+  margin-left: auto; flex: none;
+  font-size: 9.5px; font-weight: 700; line-height: 1.6;
+  color: var(--p-brand); background: var(--p-brand-bg);
+  border: 1px solid var(--p-brand-stroke); border-radius: var(--p-r);
+  padding: 0 5px; white-space: nowrap;
+}
+.ki-mark { display: inline-block; margin-left: 0; }
+
+/* --------------------------------------------------------------- Chips */
+.chips { display: flex; flex-wrap: wrap; gap: var(--p-s1); align-items: center; }
+.chip {
+  font-size: 11px; font-weight: 600; line-height: 1.9;
+  padding: 0 8px; border-radius: var(--p-r);
+  border: 1px solid var(--p-stroke2); background: var(--p-card); color: var(--p-text2);
+  cursor: default;
+}
+.chip.ok   { color: var(--p-ok);   background: var(--p-ok-bg);   border-color: var(--p-ok); }
+.chip.warn { color: var(--p-warn); background: var(--p-warn-bg); border-color: var(--p-warn); }
+.chip.bad  { color: var(--p-bad);  background: var(--p-bad-bg);  border-color: var(--p-bad); }
+.chip.low  { color: var(--p-text3); background: var(--p-bg2); }
+
+/* Kategorie-/Dringlichkeits-Badge aus render.ts (buildCategoryBadge). */
+.cat-badge {
+  display: inline-block; font-size: 11px; font-weight: 600; line-height: 1.9;
+  padding: 0 8px; border-radius: var(--p-r);
+  color: var(--p-brand); background: var(--p-brand-bg); border: 1px solid var(--p-brand-stroke);
+}
+.cat-badge.urgent { color: var(--p-bad); background: var(--p-bad-bg); border-color: var(--p-bad); }
+.badge-row { display: flex; flex-wrap: wrap; gap: var(--p-s1); align-items: center; }
+.badge-row:empty { display: none; }
+
+/* -------------------------------------------------------------- Buttons */
+.btn, .btn.sek, button.secondary, .approve {
+  font-family: inherit; font-size: 13px; font-weight: 600;
+  border-radius: var(--p-r); padding: 8px 12px; cursor: pointer;
+  transition: transform var(--p-dur) var(--p-ease), border-color var(--p-dur) var(--p-ease);
+}
+/* Verlaufs-Button: NUR fuer generierende Aktionen (§3). Genau einer pro Screen. */
+.btn {
+  position: relative; overflow: hidden;
+  width: 100%; border: 0;
+  background: var(--p-btn); color: var(--p-onbtn);
+}
+.btn::after {
+  content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / .28), transparent);
+}
+.btn:hover { transform: translateY(-1px); }
+.btn:hover::after { animation: sheen 600ms var(--p-ease); }
+@keyframes sheen { to { transform: translateX(100%); } }
+.btn:disabled, .pane.is-working .btn { opacity: .5; cursor: default; transform: none; }
+.btn:disabled::after, .pane.is-working .btn::after { animation: none; }
+
+/* Alle uebrigen Buttons: neutral, kein Verlauf. */
+.btn.sek, button.secondary, .approve {
+  width: 100%; background: var(--p-card); color: var(--p-text);
+  border: 1px solid var(--p-stroke);
+}
+.btn.sek:hover, button.secondary:hover, .approve:hover { border-color: var(--p-brand-h); }
+button:disabled { opacity: .5; cursor: default; }
+
+/* Werkzeugzeile: drei gleich breite neutrale Buttons (§4.1). */
+.toolrow { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--p-s1); }
+.toolrow button { width: 100%; }
+.toolrow .t-ico { display: none; }
+.count {
+  display: inline-block; margin-left: 5px; font-size: 10px; font-weight: 700;
+  color: var(--p-brand); background: var(--p-brand-bg);
+  border: 1px solid var(--p-brand-stroke); border-radius: var(--p-r); padding: 0 4px;
+}
+.count:empty { display: none; }
+.row { display: flex; gap: var(--p-s1); flex-wrap: wrap; }
+.row > * { flex: 1 1 auto; }
+
+/* ------------------------------------------------- Analyse laeuft (§4.2) */
+.working { display: none; text-align: center; padding: var(--p-s4) 0; }
+.pane.is-working .working { display: block; }
+.loop { display: block; margin: 0 auto var(--p-s2); }
+/* Verlaufs-Endkappen des Loops -- SVG-Stops ueber CSS, damit auch hier nur
+   Tokens stehen (Attribute koennten keine CSS-Variablen lesen). */
+.loop .g0 { stop-color: var(--p-brand); }
+.loop .g1 { stop-color: var(--p-cyan); }
+.working b { display: block; font-size: 13px; margin-bottom: 2px; }
+.working span { display: block; font-size: 11.5px; color: var(--p-text2); }
+.working .btn.sek { width: auto; margin: var(--p-s3) auto 0; padding: 6px 14px; }
+
+/* ------------------------------------------------- Erster Start (§4.7) */
+/* Solange der Erste-Start-Screen laeuft, bleibt der Rest der Uebersicht aus. */
+.pane.is-firstrun .pl-body > *:not(#firstRun) { display: none; }
+.firstrun { display: flex; flex-direction: column; gap: var(--p-s3); padding: var(--p-s3) 0; }
+.firstrun[hidden] { display: none; }
+.fr-mark { font-size: 22px; font-weight: 700; margin: 0; letter-spacing: -.2px; }
+.fr-mark em {
+  font-style: normal;
+  background: var(--p-grad); -webkit-background-clip: text; background-clip: text;
+  color: transparent;
+}
+.fr-lead { font-size: 12.5px; color: var(--p-text2); margin: 0; }
+.fr-steps { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: var(--p-s2); }
+.fr-steps li { font-size: 12.5px; }
+.fr-steps b { display: block; font-weight: 600; }
+.fr-steps span { display: block; font-size: 11.5px; color: var(--p-text2); }
+
+/* ------------------------------------------------------ Zusammenfassung */
+.summary-points { margin: 0 0 var(--p-s2); padding-left: 18px; }
+.summary-points li { margin-bottom: 2px; }
+.summary-lead { font-size: 12.5px; color: var(--p-text2); margin: 0; }
+.summary-hint { font-size: 12px; color: var(--p-text3); }
+
+/* ------------------------------------------------------ Aufklappzeilen */
+details.fold { border-top: 1px solid var(--p-stroke); padding-top: var(--p-s2); }
+details.fold > summary {
+  list-style: none; cursor: pointer; user-select: none;
+  display: flex; align-items: center; gap: var(--p-s2);
+  font-size: 11.5px; color: var(--p-text2);
+}
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary::after {
+  content: ""; width: 12px; height: 8px; margin-left: auto; flex: none;
+  background: var(--p-chevron) no-repeat center; background-size: 12px 8px;
+  transition: transform var(--p-dur) var(--p-ease);
+}
+details.fold[open] > summary::after { transform: rotate(180deg); }
+details.fold > div, details.fold > ul { margin-top: var(--p-s2); }
+
+/* ------------------------------------------------------------ Protokoll */
+.audit-log, .crm-task-list, #crmAudit { list-style: none; margin: 0; padding: 0; }
+.audit-log li, #crmAudit li {
+  font-size: 11.5px; color: var(--p-text3);
+  padding: 3px 0; border-bottom: 1px solid var(--p-stroke);
+}
+.audit-log li:last-child, #crmAudit li:last-child { border-bottom: 0; }
+
+/* ----------------------------------------------------------- CRM-Karten */
+.crm-task-list > li { margin-bottom: var(--p-s2); }
+.crm-task { display: flex; flex-direction: column; gap: var(--p-s2); }
+.crm-field { display: flex; flex-direction: column; gap: 3px;
+  font-size: 11px; font-weight: 600; color: var(--p-text2); }
+.crm-source { font-size: 11px; }
+.crm-status { font-size: 11px; }
+
+/* -------------------------------------------------------- Formularfelder */
+.field-full { display: flex; flex-direction: column; gap: 5px;
+  font-size: 11px; font-weight: 600; color: var(--p-text2); }
+input[type=text], input[type=url], input[type=date], select, textarea, .crm-field input, .crm-field select {
+  font-family: inherit; font-size: 13px; font-weight: 400;
+  color: var(--p-text); background: var(--p-card);
+  padding: 7px 9px; border: 1px solid var(--p-stroke2); border-radius: var(--p-r);
+  width: 100%;
+}
+textarea { resize: vertical; line-height: 1.45; }
+input[type=file] { font-family: inherit; font-size: 12px; color: var(--p-text2); }
+::placeholder { color: var(--p-text3); }
+
+/* ----------------------------------------------------------- Textstufen */
+.muted, .fineprint { color: var(--p-text3); }
+.fineprint { font-size: 11px; margin: var(--p-s1) 0 0; }
+.subtitle { font-size: 11.5px; color: var(--p-text2); margin: 0; }
+.ki-notice { font-size: 11.5px; color: var(--p-text2); margin: 0; }
+.ki-notice:empty { display: none; }
+.section-h { font-size: 12px; font-weight: 600; margin: 0 0 var(--p-s1); }
+
+/* ------------------------------------------------------- Status / Fehler */
+.app-status { padding: 0 var(--p-s4); font-size: 11.5px; color: var(--p-text3); }
+#error { color: var(--p-bad); }
+#error:empty, #status:empty, #surfaceInfo:empty { display: none; }
+.requirement-warning {
+  margin: 0 var(--p-s4); padding: var(--p-s2); border-radius: var(--p-r);
+  font-size: 11.5px; color: var(--p-warn);
+  background: var(--p-warn-bg); border: 1px solid var(--p-warn);
+  display: none;
+}
+/* Hinweiskarte fuer sensible Kategorien (§4.3.2). */
+.notice-warn {
+  color: var(--p-warn); background: var(--p-warn-bg); border-color: var(--p-warn);
+}
+
+/* ------------------------------------------------------------- Fusszeile */
+.pl-foot {
+  flex: none; display: flex; align-items: center; gap: var(--p-s2);
+  padding: var(--p-s2) var(--p-s4) var(--p-s3);
+  font-size: 10.5px; color: var(--p-text3);
+  border-top: 1px solid var(--p-stroke);
+}
+.pl-foot b { font-weight: 600; color: var(--p-text2); }
+/* Wortmarke: "Link" traegt als EINZIGER Text einen Verlauf (§2). */
+.pl-foot b em {
+  font-style: normal;
+  background: var(--p-grad); -webkit-background-clip: text; background-clip: text;
+  color: transparent;
+}
+.pl-foot .eu { margin-left: auto; white-space: nowrap; }
+.pl-foot .eu::before {
+  content: "\25CF"; color: var(--p-cyan); margin-right: 4px;
+}
+
+/* ---------------------------------------------------------------- Toast */
+.pl-toast {
+  position: fixed; left: 50%; bottom: 14px; transform: translate(-50%, 8px);
+  background: var(--p-grad); color: var(--p-onbtn);
+  border-radius: var(--p-rc); padding: 7px 14px; font-size: 11.5px; font-weight: 600;
+  opacity: 0; pointer-events: none; z-index: 20;
+  transition: opacity 350ms var(--p-ease), transform 350ms var(--p-ease);
+}
+.pl-toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+/* --------------------------------------------------- Einstellungen (§4.6) */
+.settings-overlay {
+  position: fixed; inset: 0; z-index: 15;
+  background: var(--p-bg); display: flex; flex-direction: column;
+}
+.settings-overlay[hidden] { display: none; }
+.settings-head {
+  display: flex; align-items: center; gap: var(--p-s2);
+  padding: var(--p-s3) var(--p-s4);
+  border-bottom: 1px solid var(--p-stroke);
+}
+.settings-title { font-size: 14px; font-weight: 600; }
+.settings-head .icon-btn { margin-left: auto; }
+/* Tabs statt Langseite */
+.tabs { display: flex; gap: var(--p-s1); padding: var(--p-s2) var(--p-s4) 0; flex-wrap: wrap; }
+.tab {
+  font-family: inherit; font-size: 11.5px; font-weight: 600;
+  padding: 5px 10px; border-radius: var(--p-r); cursor: pointer;
+  background: var(--p-card); color: var(--p-text2); border: 1px solid var(--p-stroke);
+  transition: border-color var(--p-dur) var(--p-ease);
+}
+.tab:hover { border-color: var(--p-brand-h); }
+.tab[aria-selected="true"] {
+  color: var(--p-brand); background: var(--p-brand-bg); border-color: var(--p-brand-stroke);
+}
+.settings-body { flex: 1 1 auto; overflow-y: auto; padding: var(--p-s3) var(--p-s4); }
+.settings-section { display: flex; flex-direction: column; gap: var(--p-s2); }
+.settings-section[hidden] { display: none; }
+/* Feste Speichern-Leiste mit Aenderungsanzeige */
+.save-bar {
+  flex: none; display: flex; align-items: center; gap: var(--p-s2);
+  padding: var(--p-s2) var(--p-s4);
+  border-top: 1px solid var(--p-stroke); background: var(--p-bg);
+}
+.save-bar .changes { font-size: 11px; color: var(--p-text3); margin-right: auto; }
+.save-bar .btn, .save-bar .btn.sek { width: auto; padding: 6px 14px; }
+.linkbtn {
+  background: none; border: 0; padding: 0; cursor: pointer;
+  font-family: inherit; font-size: 11px; color: var(--p-text2); text-decoration: underline;
+}
+.linkbtn:hover { color: var(--p-brand-h); }
+
+/* --------------------------------------------------- Barrierefreiheit (§6) */
+:focus-visible { outline: 2px solid var(--p-brand); outline-offset: 2px; }
+
+/* --------------------------------------------------- Container Queries (§6) */
+@container (max-width: 339px) {
+  .toolrow button { font-size: 0; padding: 8px 0; }
+  .toolrow .t-ico { display: inline; font-size: 14px; }
+  .toolrow .count { font-size: 10px; margin-left: 3px; }
+}
+@container (min-width: 560px) {
+  .wide2 { display: grid; grid-template-columns: 1fr auto; gap: var(--p-s3); align-items: start; }
+}
+
+/* Reduced Motion: Loop wird statisch, Aktivitaetslinie durchgehender Verlauf (§5).
+   Die globale animation:none-Regel steht in pl-tokens.css (§2). */
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+  .pane.is-working .line::after { left: 0; width: 100%; opacity: 1; }
+}

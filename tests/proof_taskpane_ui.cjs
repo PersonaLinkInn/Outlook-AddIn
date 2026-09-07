@@ -99,22 +99,53 @@ const STATIC_IDS = [
   'btnGenerateStyle',
   // Signatur (2026-07-07): Entwurf uebernimmt immer die bisherige Signatur.
   'setSignature', 'btnApplySignature', 'btnResetSignature', 'signatureStatus',
+  // Design "Signature" (2026-09-05, DESIGN-UMBAU.md): Pane-Wurzel (Tokens/Theme/
+  // is-working), Arbeits-Zustand, Toast, Zaehler und die Einstellungs-Leiste.
+  'pane', 'workingTitle', 'workingSub', 'toast', 'auditCount', 'taskCount',
+  'settingsChanges', 'btnSettingsSave', 'btnSettingsDiscard', 'btnSettingsReset',
+  'setBrandbarOn',
+  // Erster Start (§4.7) — Zustand wird aus den bestehenden Stores abgeleitet.
+  'firstRun', 'btnFirstRunSetup', 'btnFirstRunSkip',
 ];
 
 let els = {};
 
 function makeEl(id) {
   const listeners = {};
+  // classList/Attribute/hidden: gebraucht seit dem Design-Umbau (Theme am .pane,
+  // is-working, Settings-Overlay). Bewusst minimal -- nur was taskpane.ts nutzt.
+  const classes = new Set();
+  const attrs = {};
   return {
     id,
     _text: '',
     _html: '',
     value: '',
+    checked: false,
     disabled: false,
+    hidden: false,
+    files: null,
     style: {},
     dataset: {},
     options: [],
     selectedIndex: 0,
+    classList: {
+      add: (c) => classes.add(c),
+      remove: (c) => classes.delete(c),
+      contains: (c) => classes.has(c),
+      toggle: (c, on) => (on === undefined ? (classes.has(c) ? classes.delete(c) : classes.add(c)) : (on ? classes.add(c) : classes.delete(c))),
+    },
+    _classes: classes,
+    setAttribute(k, v) {
+      attrs[k] = String(v);
+    },
+    getAttribute(k) {
+      return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null;
+    },
+    removeAttribute(k) {
+      delete attrs[k];
+    },
+    focus() {},
     get textContent() {
       return this._text;
     },
@@ -151,8 +182,18 @@ function makeEl(id) {
 function buildDom() {
   els = {};
   for (const id of STATIC_IDS) els[id] = makeEl(id);
+  const docListeners = {};
   global.document = {
     getElementById: (id) => els[id] || null,
+    // Tabs werden ueber .tabs .tab gesucht; der Shim parst kein Markup ->
+    // leere Liste. Die Tab-Verdrahtung ist damit no-op (GRENZE wie oben).
+    querySelectorAll: () => [],
+    addEventListener: (type, fn) => {
+      (docListeners[type] = docListeners[type] || []).push(fn);
+    },
+    _dispatch: async (type, ev) => {
+      for (const fn of docListeners[type] || []) await fn(ev || { type });
+    },
   };
   // Sinnvolle Default-Reglerwerte (wie die `selected`-Options in taskpane.html).
   els.optTon.value = 'sachlich';
@@ -488,14 +529,25 @@ async function main() {
   assert(/gate\.insert\(insertIntoOutlook/.test(ts), 'L1c Schreibpfad laeuft ueber gate.insert');
   assert((ts.match(/insertIntoOutlook/g) || []).length <= 3,
     'L1c insertIntoOutlook nur an der Gate-Stelle referenziert (Definition + gate.insert)');
-  // L2: Branding-/Settings-Buttons sind im Inline-Skript verdrahtet (getElementById im HTML).
+  // L2: Branding-/Settings-Buttons sind verdrahtet.
+  // NACHGEZOGEN 2026-09-05 (Design-Umbau): Die Verdrahtung lag frueher in einem
+  // Inline-<script> der taskpane.html. Das war im PROD-Build wirkungslos, weil die
+  // CSP dort script-src 'self' OHNE 'unsafe-inline' setzt -- der Block wurde nie
+  // ausgefuehrt (Zahnrad ohne Funktion, Branding nie angewendet). Die Logik liegt
+  // jetzt gebuendelt in taskpane.ts; geprueft wird weiterhin, DASS jeder Hook
+  // existiert und verdrahtet ist -- nur eben an der richtigen Stelle.
+  assert(!/<script>[\s\S]*getElementById[\s\S]*<\/script>/.test(html),
+    'L2 keine Anwendungslogik als Inline-<script> (CSP blockt sie im Prod-Build)');
   for (const id of ['btnSettings', 'btnSettingsClose', 'btnApplyBranding', 'btnResetBranding']) {
     assert(html.includes(`id="${id}"`), `L2 ${id} existiert im HTML`);
-    assert(new RegExp(`getElementById\\('${id}'\\)`).test(html), `L2 ${id} im Branding-Inline-Skript referenziert`);
+    assert(new RegExp(`['\`]${id}['\`]`).test(ts), `L2 ${id} in taskpane.ts verdrahtet`);
   }
-  // L3: Auto-Open-Observer beobachtet die verbliebenen Ausgabe-Container.
+  // L3: Die Ausgabe-Container existieren und werden von taskpane.ts befuellt.
+  // Der fruehere "Auto-Open-Observer" (Inline-Skript, klappte <details class="panel">
+  // auf) ist mit dem Design-Umbau ENTFALLEN: die Uebersicht hat keine zugeklappten
+  // Panels mehr -- Zusammenfassung und Aufgaben stehen direkt im Fluss (§4.1).
   for (const id of ['crmProposals', 'summaryPanel', 'crmArea']) {
-    assert(new RegExp(`'${id}'`).test(html), `L3 Auto-Open-Observer kennt Container ${id}`);
+    assert(html.includes(`id="${id}"`), `L3 Ausgabe-Container ${id} existiert im HTML`);
   }
   // L4: alle vier Regler-Selects existieren.
   for (const id of ['optTon', 'optLaenge', 'optSprache', 'optVarianten']) {

@@ -18,11 +18,11 @@
   "accentColor": "#0078D4",
   "developer": {
     "name": "EmailAssistant Pilot",
-    "websiteUrl": "https://emailassistdevwebetadaf.z1.web.core.windows.net",
-    "privacyUrl": "https://emailassistdevwebetadaf.z1.web.core.windows.net/privacy.html",
-    "termsOfUseUrl": "https://emailassistdevwebetadaf.z1.web.core.windows.net/tos.html"
+    "websiteUrl": "https://localhost:3000",
+    "privacyUrl": "https://localhost:3000/privacy.html",
+    "termsOfUseUrl": "https://localhost:3000/tos.html"
   },
-  "validDomains": ["emailassistdevwebetadaf.z1.web.core.windows.net"],
+  "validDomains": ["localhost:3000"],
   "authorization": {
     "permissions": {
       "resourceSpecific": [
@@ -40,7 +40,7 @@
           },
           "id": "TaskPaneRuntime",
           "type": "general",
-          "code": { "page": "https://emailassistdevwebetadaf.z1.web.core.windows.net/taskpane.html" },
+          "code": { "page": "https://localhost:3000/taskpane.html" },
           "lifetime": "short",
           "actions": [
             {
@@ -68,9 +68,9 @@
                       "type": "button",
                       "label": "KI-Antwort",
                       "icons": [
-                        { "size": 16, "url": "https://emailassistdevwebetadaf.z1.web.core.windows.net/assets/icon-16.png" },
-                        { "size": 32, "url": "https://emailassistdevwebetadaf.z1.web.core.windows.net/assets/icon-32.png" },
-                        { "size": 80, "url": "https://emailassistdevwebetadaf.z1.web.core.windows.net/assets/icon-80.png" }
+                        { "size": 16, "url": "https://localhost:3000/assets/icon-16.png" },
+                        { "size": 32, "url": "https://localhost:3000/assets/icon-32.png" },
+                        { "size": 80, "url": "https://localhost:3000/assets/icon-80.png" }
                       ],
                       "supertip": {
                         "title": "KI-Antwort (Vier-Augen)",

@@ -37,7 +37,7 @@ REPLY_JSON = {
 }
 
 
-def _mock_llm(cfg, system, user_msg, max_tokens=1200, timeout=90):
+def _mock_llm(cfg, system, user_msg, max_tokens=1200, timeout=90, **kw):
     return json.dumps(REPLY_JSON)
 
 
@@ -92,7 +92,7 @@ def categorize_no(cfg, von, betreff, body, sprache="de"):
 def test_build_reply_draft_appends_signature_and_uses_style(monkeypatch):
     seen = {}
 
-    def rec(cfg, system, user_msg, max_tokens=1200, timeout=90):
+    def rec(cfg, system, user_msg, max_tokens=1200, timeout=90, **kw):
         seen["system"] = system
         return json.dumps(REPLY_JSON)
 
@@ -166,7 +166,7 @@ def test_prepare_marker_preserves_manual_and_triage_categories(monkeypatch):
 def test_prepare_uses_store_settings_in_prompt(monkeypatch):
     seen = {}
 
-    def rec(cfg, system, user_msg, max_tokens=1200, timeout=90):
+    def rec(cfg, system, user_msg, max_tokens=1200, timeout=90, **kw):
         seen["system"] = system
         return json.dumps(REPLY_JSON)
 
@@ -185,7 +185,7 @@ def test_prepare_uses_store_settings_in_prompt(monkeypatch):
 def test_prepare_idempotent_when_already_marked(monkeypatch):
     called = {"llm": 0}
 
-    def counting_llm(cfg, system, user_msg, max_tokens=1200, timeout=90):
+    def counting_llm(cfg, system, user_msg, max_tokens=1200, timeout=90, **kw):
         called["llm"] += 1
         return json.dumps(REPLY_JSON)
 

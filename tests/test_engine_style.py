@@ -12,7 +12,7 @@ from engine.style import analyze_style
 def recording_fake(payload):
     seen = {}
 
-    def _fake(cfg, system, user_msg, max_tokens=1200, timeout=90):
+    def _fake(cfg, system, user_msg, max_tokens=1200, timeout=90, **kw):
         seen["system"] = system
         seen["user"] = user_msg
         seen["max_tokens"] = max_tokens

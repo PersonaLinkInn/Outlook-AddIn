@@ -102,7 +102,7 @@ def kb_sample_text(kb_sample_path):
 # --------------------------------------------------------------------------- #
 # Fake-LLM-Bausteine (schema-treu, gegroundet) -- patchbar je Engine-Modul.
 # --------------------------------------------------------------------------- #
-def fake_llm_reply(cfg, system, user_msg, max_tokens=1200, timeout=90):
+def fake_llm_reply(cfg, system, user_msg, max_tokens=1200, timeout=90, **kw):
     """Schema-treue reply-Antwort; verifiziert zugleich Grounding + Guardrails."""
     assert "WISSENSBASIS" in system
     assert "VIER VERBINDLICHE REGELN" in system
@@ -119,7 +119,7 @@ def fake_llm_reply(cfg, system, user_msg, max_tokens=1200, timeout=90):
     })
 
 
-def fake_llm_improve(cfg, system, user_msg, max_tokens=1200, timeout=90):
+def fake_llm_improve(cfg, system, user_msg, max_tokens=1200, timeout=90, **kw):
     assert "ERFINDE NICHTS" in system
     return json.dumps({"varianten": [{
         "betreff": "Rueckfrage zur Rechnung",
@@ -127,20 +127,20 @@ def fake_llm_improve(cfg, system, user_msg, max_tokens=1200, timeout=90):
                    "Positionen erlaeutern? Mit freundlichen Gruessen"}]})
 
 
-def fake_llm_summary(cfg, system, user_msg, max_tokens=1200, timeout=90):
+def fake_llm_summary(cfg, system, user_msg, max_tokens=1200, timeout=90, **kw):
     return json.dumps({
         "zusammenfassung": "Kunde fragt nach Status; Auftragsnummer fehlt.",
         "kernpunkte": ["Statusanfrage", "Auftragsnummer fehlt"],
         "antwortoptionen": ["Um Auftragsnummer bitten", "Pruefung zusagen"]})
 
 
-def fake_llm_categorize(cfg, system, user_msg, max_tokens=1200, timeout=90):
+def fake_llm_categorize(cfg, system, user_msg, max_tokens=1200, timeout=90, **kw):
     return json.dumps({"kategorie": "reklamation", "dringlichkeit": "hoch",
                        "antwort_noetig": True,
                        "labels": ["wechselrichter", "garantie"]})
 
 
-def fake_llm_tasks(cfg, system, user_msg, max_tokens=700, timeout=90):
+def fake_llm_tasks(cfg, system, user_msg, max_tokens=700, timeout=90, **kw):
     """Schema-treue tasks-Antwort (Phase 3): genau EINE belegbare Aufgabe,
     keine Faelligkeit (nicht im Text), zuweisung_vorschlag null. Verifiziert
     zugleich, dass der Extraktions-Prompt die Guardrails traegt (Grounding /
@@ -154,6 +154,6 @@ def fake_llm_tasks(cfg, system, user_msg, max_tokens=700, timeout=90):
         "quelle": "wuerden gern ein unverbindliches Angebot erhalten"}]})
 
 
-def fake_llm_tasks_empty(cfg, system, user_msg, max_tokens=700, timeout=90):
+def fake_llm_tasks_empty(cfg, system, user_msg, max_tokens=700, timeout=90, **kw):
     """Mail ohne klare Aufgabe -> LEERE Liste (Guardrail: nichts erfinden)."""
     return json.dumps({"tasks": []})

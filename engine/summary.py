@@ -7,9 +7,10 @@ Vertrag (backend-api-design / POST /summary):
 Optional gegroundet auf die Wissensbasis (RAG), damit Antwortoptionen zum
 Firmenkontext passen. Keine Secrets im Code.
 """
-from .llm import llm_complete
+from .llm import TIER_FAST, llm_complete
 from .rag import retrieve_context
-from ._util import parse_json_block, sprach_hinweis
+from ._util import (INJECTION_GUARD, fence_untrusted, parse_json_block,
+                    sprach_hinweis)
 
 
 def _flatten_thread(thread):
@@ -57,11 +58,12 @@ def summarize_thread(cfg, thread, knowledge="", sprache="de"):
         "bei trivialem Thread darf sie sehr knapp ausfallen. "
         "'antwortoptionen': 2-3 konkrete, unterschiedliche moegliche Reaktionen "
         "(je ein knapper Satz), gegroundet auf Thread/Wissensbasis. "
-        + sprach_hinweis(sprache)
+        + sprach_hinweis(sprache) + INJECTION_GUARD
     )
-    user_msg = f"E-Mail-Thread:\n\n{verlauf[:8000]}"
+    user_msg = fence_untrusted(verlauf, limit=8000, label="E-Mail-Thread")
 
-    text = llm_complete(cfg, system, user_msg, max_tokens=450)
+    # Vorstufe -> guenstiges Modell (Zwei-Modell-Split, s. engine/llm.py).
+    text = llm_complete(cfg, system, user_msg, max_tokens=450, tier=TIER_FAST)
     parsed = parse_json_block(text)
     return {
         "ki_generiert": True,

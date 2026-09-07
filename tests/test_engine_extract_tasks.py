@@ -29,7 +29,7 @@ def _patch_llm(monkeypatch, payload):
     zurueckgibt -- so steuern die Tests die 'LLM-Antwort' deterministisch."""
     text = payload if isinstance(payload, str) else json.dumps(payload)
     monkeypatch.setattr(etasks, "llm_complete",
-                        lambda cfg, system, user, max_tokens=700, timeout=90: text)
+                        lambda cfg, system, user, max_tokens=700, timeout=90, **kw: text)
 
 
 # --------------------------------------------------------------------------- #

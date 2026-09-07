@@ -6,7 +6,7 @@ from engine.summary import summarize_thread
 
 
 def _fake(payload):
-    def f(cfg, system, user_msg, max_tokens=1200, timeout=90):
+    def f(cfg, system, user_msg, max_tokens=1200, timeout=90, **kw):
         f.system = system
         f.user = user_msg
         return json.dumps(payload)
@@ -17,7 +17,7 @@ def _recording_fake(payload):
     """Fake-llm_complete, das System-Prompt UND max_tokens mitschneidet."""
     seen = {}
 
-    def _f(cfg, system, user_msg, max_tokens=1200, timeout=90):
+    def _f(cfg, system, user_msg, max_tokens=1200, timeout=90, **kw):
         seen["system"] = system
         seen["user"] = user_msg
         seen["max_tokens"] = max_tokens

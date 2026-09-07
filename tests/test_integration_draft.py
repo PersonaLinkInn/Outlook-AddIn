@@ -30,7 +30,7 @@ HAS_KEY = bool(os.environ.get("ANTHROPIC_API_KEY"))
 def test_gate_draft_grounded_mocked(test_mails, monkeypatch):
     captured = {}
 
-    def grounding_checking_llm(cfg, system, user_msg, max_tokens=1200, timeout=90):
+    def grounding_checking_llm(cfg, system, user_msg, max_tokens=1200, timeout=90, **kw):
         # Gate-Beleg: Wissensbasis-Inhalt + Guardrails stehen im System-Prompt.
         captured["system"] = system
         assert "WISSENSBASIS" in system

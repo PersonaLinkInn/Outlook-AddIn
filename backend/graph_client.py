@@ -130,8 +130,8 @@ class AppOnlyGraphClient:
             raise
 
     def get_message(self, user_id: str, message_id: str) -> dict:
-        url = (f"{GRAPH_BASE}/users/{urllib.parse.quote(user_id)}"
-               f"/messages/{urllib.parse.quote(message_id)}"
+        url = (f"{GRAPH_BASE}/users/{urllib.parse.quote(user_id, safe='')}"
+               f"/messages/{urllib.parse.quote(message_id, safe='')}"
                "?$select=subject,from,body,categories,conversationId")
         # Body als TEXT anfordern: die Triage kappt auf 6000 Zeichen -- HTML-Bodys
         # (Newsletter) bestuenden sonst grossteils aus Markup statt Inhalt.
@@ -149,13 +149,13 @@ class AppOnlyGraphClient:
         }
 
     def get_master_categories(self, user_id: str) -> list[str]:
-        url = (f"{GRAPH_BASE}/users/{urllib.parse.quote(user_id)}"
+        url = (f"{GRAPH_BASE}/users/{urllib.parse.quote(user_id, safe='')}"
                "/outlook/masterCategories?$select=displayName")
         data = self._request("GET", url)
         return [c.get("displayName", "") for c in data.get("value", [])]
 
     def create_master_categories(self, user_id: str, defs: list[dict]) -> None:
-        base = (f"{GRAPH_BASE}/users/{urllib.parse.quote(user_id)}"
+        base = (f"{GRAPH_BASE}/users/{urllib.parse.quote(user_id, safe='')}"
                 "/outlook/masterCategories")
         for d in defs:
             try:
@@ -171,8 +171,8 @@ class AppOnlyGraphClient:
     def set_message_categories(self, user_id: str, message_id: str,
                                categories: list[str],
                                etag: str | None = None) -> None:
-        url = (f"{GRAPH_BASE}/users/{urllib.parse.quote(user_id)}"
-               f"/messages/{urllib.parse.quote(message_id)}")
+        url = (f"{GRAPH_BASE}/users/{urllib.parse.quote(user_id, safe='')}"
+               f"/messages/{urllib.parse.quote(message_id, safe='')}")
         headers = {"If-Match": etag} if etag else None
         self._request("PATCH", url, {"categories": list(categories)},
                       headers=headers)
@@ -183,8 +183,8 @@ class AppOnlyGraphClient:
         legt den Draft im Entwuerfe-Ordner an (inkl. Zitat + conversationId) und
         liefert die Draft-Ressource zurueck; wir geben nur deren ``id`` weiter.
         KEIN Versand (No-Auto-Send bleibt gewahrt)."""
-        url = (f"{GRAPH_BASE}/users/{urllib.parse.quote(user_id)}"
-               f"/messages/{urllib.parse.quote(message_id)}/createReply")
+        url = (f"{GRAPH_BASE}/users/{urllib.parse.quote(user_id, safe='')}"
+               f"/messages/{urllib.parse.quote(message_id, safe='')}/createReply")
         # Leerer Body -> Graph erzeugt den Reply-Rahmen (Zitat); wir PATCHen
         # danach den KI-Text via update_draft_body.
         m = self._request("POST", url, {})
@@ -194,8 +194,8 @@ class AppOnlyGraphClient:
                           html_body: str) -> None:
         """PATCH des Entwurfs-Body (contentType=HTML). Ersetzt den leeren
         createReply-Body durch den KI-Text (server-seitig als HTML gewrappt)."""
-        url = (f"{GRAPH_BASE}/users/{urllib.parse.quote(user_id)}"
-               f"/messages/{urllib.parse.quote(draft_id)}")
+        url = (f"{GRAPH_BASE}/users/{urllib.parse.quote(user_id, safe='')}"
+               f"/messages/{urllib.parse.quote(draft_id, safe='')}")
         self._request("PATCH", url,
                       {"body": {"contentType": "HTML", "content": html_body}})
 
@@ -205,8 +205,13 @@ class AppOnlyGraphClient:
         vom Nutzer begonnenen Antwort. Body wird NICHT gelesen ($select=id)."""
         if not conversation_id:
             return False
-        flt = (f"conversationId eq '{conversation_id}' and isDraft eq true")
-        url = (f"{GRAPH_BASE}/users/{urllib.parse.quote(user_id)}/messages"
-               f"?$filter={urllib.parse.quote(flt)}&$select=id&$top=1")
+        # OData-$filter-Injection-Schutz: einfache Anfuehrungszeichen im Wert
+        # verdoppeln ('' = literales '), damit ein "'" im conversationId nicht aus
+        # dem String-Literal ausbricht und die Filterlogik veraendert. quote()
+        # allein schuetzt nur gegen URL-Sonderzeichen, nicht gegen OData-Syntax.
+        conv_odata = conversation_id.replace("'", "''")
+        flt = (f"conversationId eq '{conv_odata}' and isDraft eq true")
+        url = (f"{GRAPH_BASE}/users/{urllib.parse.quote(user_id, safe='')}/messages"
+               f"?$filter={urllib.parse.quote(flt, safe='')}&$select=id&$top=1")
         data = self._request("GET", url)
         return bool(data.get("value"))

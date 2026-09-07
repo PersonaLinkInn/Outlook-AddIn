@@ -35,8 +35,8 @@ import datetime
 import json
 import re
 
-from .llm import llm_complete
-from ._util import parse_json_block
+from .llm import TIER_FAST, llm_complete
+from ._util import INJECTION_GUARD, fence_untrusted, parse_json_block
 
 # Obergrenze gegen ausufernde Antworten (Defense-in-Depth).
 MAX_TASKS = 10
@@ -145,11 +145,11 @@ def extract_tasks(cfg, sender, subject, body):
     (Backend ``POST /tasks``) ohne Anpassung weiterlaufen.
     """
     heute = datetime.date.today().isoformat()
-    system = _build_system(heute)
-    user_msg = (f"Eingegangene E-Mail:\nVon: {sender}\nBetreff: {subject}\n\n"
-                f"{str(body)[:6000]}")
+    system = _build_system(heute) + INJECTION_GUARD
+    user_msg = fence_untrusted(body, sender=sender, subject=subject, limit=6000)
 
-    text = llm_complete(cfg, system, user_msg, max_tokens=700)
+    # Vorstufe -> guenstiges Modell (Zwei-Modell-Split, s. engine/llm.py).
+    text = llm_complete(cfg, system, user_msg, max_tokens=700, tier=TIER_FAST)
     try:
         parsed = parse_json_block(text)
     except (json.JSONDecodeError, ValueError):

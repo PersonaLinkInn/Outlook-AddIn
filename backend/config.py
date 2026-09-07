@@ -61,6 +61,26 @@ def _env_bool(name: str, default: bool = False) -> bool:
     return v.lower() in ("1", "true", "yes", "on")
 
 
+def in_cloud_runtime() -> bool:
+    """True, wenn der Service in einer Cloud-/Nicht-Dev-Umgebung laeuft.
+
+    HOSTINGUNABHAENGIG (Security-Fix 2026-08-25): Frueher hing die Fail-closed-
+    Erkennung ALLEIN an ``WEBSITE_SITE_NAME`` -- das setzt aber NUR Azure App
+    Service/Functions. Ein Container-Deployment (Azure Container Apps, AKS/jedes
+    Kubernetes) haette alle Fail-closed-Guards umgangen und waere fail-open
+    gewesen (AUTH_DISABLED, US-Anthropic-Default, offene /docs). Wir werten daher
+    mehrere Cloud-Signale ODER ein explizites ``ENVIRONMENT`` aus. Lokale Laeufe
+    (pytest, ``func start``, Proof-Harnesse) setzen keines davon -> False.
+    """
+    if _env("ENVIRONMENT").lower() in ("production", "prod", "staging", "cloud"):
+        return True
+    return any(_env(v) for v in (
+        "WEBSITE_SITE_NAME",         # Azure App Service / Functions
+        "CONTAINER_APP_NAME",        # Azure Container Apps
+        "KUBERNETES_SERVICE_HOST",   # AKS / jedes Kubernetes
+    ))
+
+
 @dataclass
 class Settings:
     """Zur Laufzeit aus Env geladene Konfiguration."""
@@ -90,6 +110,24 @@ class Settings:
     # Entra-Credential verfuegbar ist oder der Foundry-Endpunkt das Entra-Token
     # mit 401/403 ablehnt (s. eu-engine-cutover-Skill, Stolperstein #1).
     azure_ai_key_secret_name: str = ""      # Env AZURE_AI_KEY_SECRET_NAME
+
+    # --- Amazon Bedrock (AWS) -- Provider 'bedrock' ---
+    # Auth per Bedrock-API-KEY (Bearer-Token), NICHT per IAM/SigV4. Precedence wie
+    # bei den anderen Keys: Key Vault (KEY_VAULT_URI + BEDROCK_API_KEY_SECRET_NAME)
+    # VOR Env AWS_BEARER_TOKEN_BEDROCK. DSGVO: EU-Region + EU-Inferenzprofil waehlen
+    # (Default-Region eu-central-1/Frankfurt). Der Guard in load_settings() sperrt
+    # eine Nicht-EU-Region im Cloud-Betrieb (ausser ALLOW_NON_EU_LLM=1).
+    bedrock_region: str = "eu-central-1"        # Env BEDROCK_REGION
+    bedrock_model_id: str = ""                  # Env BEDROCK_MODEL_ID (z. B. eu.anthropic.claude-...)
+    bedrock_api_key_secret_name: str = ""       # Env BEDROCK_API_KEY_SECRET_NAME (Key Vault)
+    # Zwei-Modell-Split (Pivot-Plan Entscheidung 2): guenstiges Modell fuer die
+    # Vorstufen (categorize/summary/tasks). LEER = alles laeuft auf
+    # bedrock_model_id (rueckwaertskompatibel). Auch hier gilt der eu.-Guard.
+    bedrock_model_id_fast: str = ""             # Env BEDROCK_MODEL_ID_FAST
+    # Prompt-Caching des statischen Wissensbasis-Blocks (Entscheidung 3).
+    # DEFAULT AUS: gegen einen echten Bedrock-Endpunkt noch nicht erprobt --
+    # erst nach dem ersten verifizierten Live-Call scharf schalten.
+    bedrock_prompt_cache: bool = False          # Env BEDROCK_PROMPT_CACHE
 
     # --- Graph Change Notifications (server-seitige Auto-Kategorisierung) ---
     # clientState-Secret der Subscription: Key Vault (KEY_VAULT_URI +
@@ -244,6 +282,29 @@ class Settings:
             self._azure_ai_key_cache = key
         return key
 
+    def resolve_bedrock_key(self) -> str:
+        """Bedrock-API-Key (Bearer-Token) beschaffen (gecacht). Precedence:
+
+        1. Key Vault, wenn KEY_VAULT_URI UND BEDROCK_API_KEY_SECRET_NAME gesetzt
+           sind (Managed Identity -- Produktions-Pfad).
+        2. Fallback Env AWS_BEARER_TOKEN_BEDROCK (der von AWS-Tools/SDK erwartete
+           Standard-Env-Name) fuer lokale Dev.
+        Ist nichts konfiguriert, bleibt der Key leer (gemockte Tests bleiben gruen;
+        der echte Bedrock-Call endet sonst sauber als 502). NIE geloggt.
+        """
+        cached = getattr(self, "_bedrock_key_cache", None)
+        if cached is not None:
+            return cached
+        key = ""
+        if self.key_vault_uri and self.bedrock_api_key_secret_name:
+            key = self._fetch_secret_from_vault(self.bedrock_api_key_secret_name)
+        if not key:
+            key = _env("AWS_BEARER_TOKEN_BEDROCK")   # Env-Fallback (lokale Dev)
+        # NUR Erfolge cachen (T13, s. resolve_llm_key).
+        if key:
+            self._bedrock_key_cache = key
+        return key
+
     def resolve_notification_client_state(self) -> str:
         """clientState-Secret der Graph-Subscription beschaffen (gecacht).
 
@@ -291,6 +352,13 @@ class Settings:
             # Entra ist der primaere Auth-Pfad (engine/llm.py); dieser Key ist
             # NUR der dokumentierte Fallback (s. resolve_azure_ai_key).
             "azure_ai_key": self.resolve_azure_ai_key(),
+            # Amazon Bedrock (Provider 'bedrock'): Region + Modell/Inferenzprofil +
+            # API-Key (Bearer). Key NUR zur Laufzeit (Key Vault/Env), nie geloggt.
+            "bedrock_region": self.bedrock_region,
+            "bedrock_model_id": self.bedrock_model_id,
+            "bedrock_model_id_fast": self.bedrock_model_id_fast,
+            "bedrock_prompt_cache": self.bedrock_prompt_cache,
+            "bedrock_api_key": self.resolve_bedrock_key(),
         }
 
 
@@ -317,22 +385,54 @@ def load_settings() -> Settings:
     # Vorrang vor Bestand SERVICE_REGION, sonst lokaler Default. So zeigt /health
     # nach Deploy die echte Region (z. B. germanywestcentral).
 
-    # --- Fail-closed-Guards fuer den Cloud-Betrieb (Gesamtreview 2026-07-07) --- #
-    # WEBSITE_SITE_NAME setzt AUSSCHLIESSLICH Azure App Service/Functions; lokale
-    # Laeufe (pytest, func start, Proof-Harnesse mit simulierter REGION) haben es
-    # nie. Beide Guards verhindern Fail-open-Zustaende nach einem Redeploy:
-    in_azure = bool(_env("WEBSITE_SITE_NAME"))
-    if in_azure and _env_bool("AUTH_DISABLED", False):
+    # --- Fail-closed-Guards fuer den Cloud-Betrieb (Gesamtreview 2026-07-07,
+    #     hostingunabhaengig gehaertet 2026-08-25) --- #
+    # Cloud-Erkennung jetzt ueber in_cloud_runtime() (mehrere Signale +
+    # ENVIRONMENT), nicht mehr allein ueber WEBSITE_SITE_NAME -- sonst umgeht ein
+    # Container-/K8s-Deployment die Guards (fail-open). Lokale Laeufe (pytest,
+    # func start, Proof-Harnesse) treffen keines der Signale -> Guards inaktiv.
+    in_cloud = in_cloud_runtime()
+    if in_cloud and _env_bool("AUTH_DISABLED", False):
         raise RuntimeError(
             "AUTH_DISABLED=true ist im Cloud-Betrieb verboten: der Dev-Bypass "
             "wuerde alle Endpunkte (inkl. /draft mit Mail-Inhalten) anonym "
             "oeffnen. App-Setting AUTH_DISABLED entfernen.")
-    if in_azure and not _env("AI_PROVIDER"):
+    provider_env = _env("AI_PROVIDER").lower()
+    if in_cloud and not provider_env:
         raise RuntimeError(
             "AI_PROVIDER ist im Cloud-Betrieb nicht gesetzt: ohne explizite "
             "Provider-Wahl griffe der US-Anthropic-Default und Mail-Inhalte "
             "gingen an api.anthropic.com (EU-Datenresidenz-Sperre, fail-closed "
             "statt fail-open). App-Setting AI_PROVIDER explizit setzen.")
+    # EU-Datenresidenz-Sperre (Security-Fix 2026-08-25): Der 'anthropic'-Pfad
+    # ruft api.anthropic.com (US-global, in engine/llm.py hartkodiert, KEINE
+    # EU-Region-Option). Ein explizit gesetztes AI_PROVIDER=anthropic wurde bisher
+    # akzeptiert -> personenbezogene Mail-Inhalte Dritter haetten die EU verlassen.
+    # Im Cloud-Betrieb daher NUR mit ausdruecklichem, dokumentiertem Opt-in
+    # (ALLOW_NON_EU_LLM=1, ausschliesslich fuer Nicht-PII-/Dev-Zwecke) zulaessig.
+    if (in_cloud and provider_env == "anthropic"
+            and not _env_bool("ALLOW_NON_EU_LLM", False)):
+        raise RuntimeError(
+            "AI_PROVIDER=anthropic ist im Cloud-Betrieb gesperrt: der Anthropic-"
+            "Endpunkt (api.anthropic.com) ist US-global und wuerde Mail-Inhalte "
+            "aus der EU herausrouten (EU-Datenresidenz). EU-Provider "
+            "'azure_ai_inference' (Foundry DataZone EU) verwenden. Nur bewusst "
+            "fuer Nicht-PII-/Dev-Zwecke per ALLOW_NON_EU_LLM=1 freischaltbar.")
+    # EU-Datenresidenz-Sperre fuer Amazon Bedrock (AWS, 2026-08-28): Bedrock ist
+    # nur EU-resident, wenn die Runtime-Region eine EU-Region ist (eu-*, z. B.
+    # eu-central-1 Frankfurt). Bei einer Nicht-EU-Region gingen Mail-Inhalte an
+    # einen US-/aussereuropaeischen Bedrock-Endpunkt -> im Cloud-Betrieb gesperrt
+    # (analog zum US-Anthropic-Pfad), ausser bewusstem ALLOW_NON_EU_LLM=1.
+    if in_cloud and provider_env == "bedrock":
+        bedrock_region = _env("BEDROCK_REGION", "eu-central-1").lower()
+        if (not bedrock_region.startswith("eu-")
+                and not _env_bool("ALLOW_NON_EU_LLM", False)):
+            raise RuntimeError(
+                f"AI_PROVIDER=bedrock mit Nicht-EU-Region '{bedrock_region}' ist "
+                "im Cloud-Betrieb gesperrt: Mail-Inhalte wuerden die EU verlassen. "
+                "Eine EU-Region setzen (z. B. BEDROCK_REGION=eu-central-1) und ein "
+                "EU-Inferenzprofil (eu.anthropic.*). Nur bewusst per "
+                "ALLOW_NON_EU_LLM=1 freischaltbar.")
 
     return Settings(
         region=_env("REGION") or _env("SERVICE_REGION") or "local-dev",
@@ -347,6 +447,13 @@ def load_settings() -> Settings:
         key_vault_uri=_env("KEY_VAULT_URI"),
         llm_key_secret_name=_env("LLM_KEY_SECRET_NAME"),
         azure_ai_key_secret_name=_env("AZURE_AI_KEY_SECRET_NAME"),
+        # Amazon Bedrock (Provider 'bedrock'): EU-Default-Region, Modell/Inferenz-
+        # profil und Key-Vault-Secret-Name des Bedrock-API-Keys.
+        bedrock_region=_env("BEDROCK_REGION", "eu-central-1"),
+        bedrock_model_id=_env("BEDROCK_MODEL_ID"),
+        bedrock_model_id_fast=_env("BEDROCK_MODEL_ID_FAST"),
+        bedrock_prompt_cache=_env_bool("BEDROCK_PROMPT_CACHE", False),
+        bedrock_api_key_secret_name=_env("BEDROCK_API_KEY_SECRET_NAME"),
         # Graph Change Notifications (server-seitige Auto-Kategorisierung):
         notification_client_state_secret_name=_env("NOTIFICATION_CLIENT_STATE_SECRET_NAME"),
         notification_client_state_env=_env("NOTIFICATION_CLIENT_STATE"),

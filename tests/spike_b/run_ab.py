@@ -95,7 +95,7 @@ def _install_mock_llm():
             }],
         })
 
-    def fake_call_azure_ai_inference(cfg, system, user_msg, max_tokens=1200, timeout=90):
+    def fake_call_azure_ai_inference(cfg, system, user_msg, max_tokens=1200, timeout=90, **kw):
         subject = user_msg.split("Betreff:", 1)[-1].splitlines()[0].strip()
         return json.dumps({
             "kategorie": "erstanfrage",

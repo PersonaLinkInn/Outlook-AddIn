@@ -1,9 +1,21 @@
 {
-  "_comment": "Keine echten Secrets hier - Keys aus Env-Variablen oder Azure Key Vault",
+  "_comment": "Keine echten Secrets hier - Keys aus Env-Variablen oder Azure Key Vault. 'ai_provider' waehlt den aktiven Anbieter: anthropic | azure_ai_inference | azure_openai | bedrock.",
+
+  "_beispiel_azure_ai_inference": "EU-Foundry (Mistral) via Entra:",
   "ai_provider": "azure_ai_inference",
   "azure_ai_base_url": "https://<foundry-resource>.services.ai.azure.com/api/projects/<project>/openai/v1/",
   "azure_ai_deployment": "Mistral-Large-3",
   "azure_ai_key": "aus AZURE_AI_KEY env (nur falls kein Entra)",
+
+  "_beispiel_bedrock": "Amazon Bedrock (AWS). REGEL OHNE AUSNAHME: nur 'eu.'-Inferenzprofile (EU-Datenresidenz) -- 'global.'/'us.' routen weltweit und sind verboten (Runtime-Guard + test_eu_model_prefix). Antwortentwuerfe: eu.anthropic.claude-sonnet-5; Vorstufen (Triage/Summary): eu.anthropic.claude-haiku-4-5-20251001-v1:0. INTERIM-Auth per API-Key; Ziel schluessellos per IAM-Rolle/Lambda (docs/Bedrock-Pivot-Plan.md).",
+  "bedrock_region": "eu-central-1",
+  "bedrock_model_id": "eu.anthropic.claude-sonnet-5",
+  "_beispiel_bedrock_model_id_fast": "Zwei-Modell-Split: guenstiges Modell fuer die Vorstufen (categorize/summary/tasks). LEER = alles laeuft auf bedrock_model_id.",
+  "bedrock_model_id_fast": "eu.anthropic.claude-haiku-4-5-20251001-v1:0",
+  "_beispiel_bedrock_prompt_cache": "Prompt-Caching des STATISCHEN Wissensbasis-Blocks (Mailinhalt wird nie gecacht). DEFAULT AUS -- erst nach einem verifizierten Live-Call gegen Bedrock einschalten.",
+  "bedrock_prompt_cache": false,
+  "bedrock_api_key": "aus AWS_BEARER_TOKEN_BEDROCK env (INTERIM)",
+
   "anthropic_api_key": "aus ANTHROPIC_API_KEY env",
   "model": "claude-sonnet-4-6",
   "rag_backend": "local"

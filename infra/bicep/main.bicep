@@ -67,6 +67,7 @@ param instanceMemoryMB int = 2048
 @allowed([
   'anthropic'
   'azure_ai_inference'
+  'bedrock'
 ])
 param aiProvider string = 'anthropic'
 
@@ -75,6 +76,21 @@ param azureAiBaseUrl string = ''
 
 @description('Foundry-Deployment-/Model-Name fuer den EU-Provider, z. B. Mistral-Large-3. Nur wirksam wenn aiProvider=azure_ai_inference.')
 param azureAiDeployment string = ''
+
+@description('Amazon-Bedrock-Runtime-Region fuer den Provider "bedrock". DSGVO: EU-Region (z. B. eu-central-1 Frankfurt). Nur wirksam wenn aiProvider=bedrock; backend/config.py sperrt eine Nicht-EU-Region im Cloud-Betrieb fail-closed.')
+param bedrockRegion string = 'eu-central-1'
+
+@description('Amazon-Bedrock-Modell-/Inferenzprofil-ID fuer den Provider "bedrock" (EU-Profil "eu.anthropic.claude-..."). Ermitteln via: aws bedrock list-inference-profiles --region eu-central-1. Nur wirksam wenn aiProvider=bedrock.')
+param bedrockModelId string = ''
+
+@description('Key-Vault-Secret-NAME des Bedrock-API-Keys (Bearer-Token). WERT separat ins Key Vault legen (set-keyvault-secret.ps1), Managed Identity liest zur Laufzeit. Nur wirksam wenn aiProvider=bedrock.')
+param bedrockApiKeySecretName string = ''
+
+@description('Zwei-Modell-Split: guenstiges EU-Inferenzprofil fuer die Vorstufen (categorize/summary/tasks), z. B. "eu.anthropic.claude-haiku-...". LEER = alle Aufrufe laufen auf bedrockModelId. Der eu.-Guard gilt auch hier.')
+param bedrockModelIdFast string = ''
+
+@description('Prompt-Caching des statischen Wissensbasis-Blocks (Mailinhalt wird nie gecacht). DEFAULT false -- gegen echtes Bedrock noch nicht verifiziert; erst nach einem erfolgreichen Live-Call auf true setzen.')
+param bedrockPromptCache bool = false
 
 // ------------------------------------------------------------------ Naming / Tags
 var suffix = uniqueString(resourceGroup().id, environmentName)
@@ -166,6 +182,11 @@ module functionApp 'modules/functionapp.bicep' = {
     aiProvider: aiProvider
     azureAiBaseUrl: azureAiBaseUrl
     azureAiDeployment: azureAiDeployment
+    bedrockRegion: bedrockRegion
+    bedrockModelId: bedrockModelId
+    bedrockApiKeySecretName: bedrockApiKeySecretName
+    bedrockModelIdFast: bedrockModelIdFast
+    bedrockPromptCache: bedrockPromptCache
   }
 }
 

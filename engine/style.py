@@ -106,6 +106,10 @@ def analyze_style(cfg, samples, sprache="de"):
                 f"({len(clean)} Stueck):\n\n{nummeriert}")
 
     # Groesseres Token-Budget: das Profil ist laenger als eine einzelne Antwort.
+    # BEWUSST auf dem Haupt-Tier (kein tier=TIER_FAST): Der Pivot-Plan zaehlt als
+    # Vorstufen nur categorize/summary/tasks. Die Stilanalyse laeuft einmalig pro
+    # Nutzer (kein Massenpfad, kein Kostenhebel), praegt aber jeden spaeteren
+    # Entwurf -- Qualitaet vor Ersparnis.
     text = llm_complete(cfg, system, user_msg, max_tokens=1600)
     parsed = parse_json_block(text)
     profil = str(parsed.get("stil_profil", "") or "").strip()[:MAX_PROFILE_CHARS]

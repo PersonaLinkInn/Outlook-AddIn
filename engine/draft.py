@@ -18,9 +18,9 @@ Schluessel kommen ueber ``cfg``/Env (siehe llm.py).
 from .llm import llm_complete
 from .rag import retrieve_context
 from .signature import append_signature
-from ._util import (LAENGE_HINWEIS, LAENGE_WERTE, MODE_WERTE, TON_HINWEIS,
-                    TON_WERTE, clamp_varianten, normalize_option,
-                    parse_json_block, sprach_hinweis)
+from ._util import (INJECTION_GUARD, LAENGE_HINWEIS, LAENGE_WERTE, MODE_WERTE,
+                    TON_HINWEIS, TON_WERTE, clamp_varianten, fence_untrusted,
+                    normalize_option, parse_json_block, sprach_hinweis)
 
 # ---------------------------------------------------------------------------
 # Gehaertete Guardrails (2026-06-30) -- duerfen NICHT aufgeweicht werden.
@@ -108,8 +108,19 @@ def _signatur_hinweis(signatur_vorhanden):
     )
 
 
-def _build_reply_system(knowledge, ton, laenge, sprache, varianten,
-                        stil_profil="", signatur_vorhanden=False):
+def _reply_static_prefix(knowledge):
+    """Der REQUESTUNABHAENGIGE Kopf des reply-System-Prompts: Rolle + Guardrails
+    + Wissensbasis.
+
+    Genau bis hierher darf gecacht werden (CLAUDE.md Regel 7, Prompt-Caching):
+    alles danach -- Stilprofil, Signatur-Hinweis, Ausgabeformat, Ton/Laenge --
+    variiert je Anfrage, und der Mail-Inhalt steht ohnehin im User-Turn.
+
+    Bewusst als eigene Funktion, damit der Cache-Praefix und der echte Prompt aus
+    DERSELBEN Quelle stammen: driften sie auseinander, greift der defensive
+    ``startswith``-Check in ``llm._bedrock_system_blocks`` und es wird schlicht
+    nicht gecacht -- nie falsch geschnitten.
+    """
     return (
         "Du bist der E-Mail-Assistent eines deutschen Solar-/Photovoltaik-"
         "Fachbetriebs. Deine einzige Faktenquelle ist die folgende WISSENSBASIS. "
@@ -118,6 +129,13 @@ def _build_reply_system(knowledge, ton, laenge, sprache, varianten,
         "persoenliches Gespraech oder bitte um die fehlenden Angaben.\n\n"
         + GUARDRAILS +
         "\n=== WISSENSBASIS ===\n" + knowledge + "\n=== ENDE WISSENSBASIS ===\n"
+    )
+
+
+def _build_reply_system(knowledge, ton, laenge, sprache, varianten,
+                        stil_profil="", signatur_vorhanden=False):
+    return (
+        _reply_static_prefix(knowledge)
         + _stil_block(stil_profil)
         + _signatur_hinweis(signatur_vorhanden) +
         "\nAntworte AUSSCHLIESSLICH mit gueltigem JSON, ohne Markdown, in genau "
@@ -216,10 +234,10 @@ def analyze_and_draft(cfg, knowledge, sender, subject, body,
 
     if mode == "improve":
         system = _build_improve_system(ton, laenge, sprache, varianten,
-                                       stil_profil=stil_profil)
+                                       stil_profil=stil_profil) + INJECTION_GUARD
         quelle = nutzer_text if nutzer_text else body
-        user_msg = ("Zu ueberarbeitender E-Mail-Text (Original):\n"
-                    f"Betreff: {subject}\n\n{str(quelle)[:6000]}")
+        user_msg = fence_untrusted(quelle, subject=subject, limit=6000,
+                                   label="Zu ueberarbeitender E-Mail-Text (Original)")
         text = llm_complete(cfg, system, user_msg, max_tokens=max_tokens)
         parsed = parse_json_block(text)
         var_list = _normalize_varianten(parsed)
@@ -234,13 +252,22 @@ def analyze_and_draft(cfg, knowledge, sender, subject, body,
             "varianten": var_list,
         }
     else:
+        kb_roh = str(knowledge or "").strip()
         knowledge = retrieve_context(cfg, knowledge, f"{subject}\n{body}")
         system = _build_reply_system(knowledge, ton, laenge, sprache, varianten,
                                      stil_profil=stil_profil,
-                                     signatur_vorhanden=bool(signatur_vorhanden))
-        user_msg = (f"Eingegangene E-Mail:\nVon: {sender}\nBetreff: {subject}\n\n"
-                    f"{str(body)[:6000]}")
-        text = llm_complete(cfg, system, user_msg, max_tokens=max_tokens)
+                                     signatur_vorhanden=bool(signatur_vorhanden)
+                                     ) + INJECTION_GUARD
+        user_msg = fence_untrusted(body, sender=sender, subject=subject,
+                                   limit=6000)
+        # Prompt-Caching NUR, wenn RAG die Wissensbasis nicht mailabhaengig
+        # gefiltert hat (kleine Wissensbasen reicht rag.retrieve_knowledge
+        # unveraendert durch). Hat RAG ausgewaehlt, ist der Praefix pro Mail
+        # anders: der Cache liefe ins Leere, und die mailabhaengige Auswahl
+        # haette im Cache ohnehin nichts zu suchen.
+        cache_prefix = _reply_static_prefix(knowledge) if knowledge == kb_roh else ""
+        text = llm_complete(cfg, system, user_msg, max_tokens=max_tokens,
+                            cache_system_prefix=cache_prefix)
         parsed = parse_json_block(text)
         var_list = _normalize_varianten(parsed)
         result = {

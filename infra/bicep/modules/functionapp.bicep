@@ -52,6 +52,7 @@ param instanceMemoryMB int
 @allowed([
   'anthropic'
   'azure_ai_inference'
+  'bedrock'
 ])
 param aiProvider string = 'anthropic'
 
@@ -60,6 +61,21 @@ param azureAiBaseUrl string = ''
 
 @description('Foundry-Deployment-/Model-Name fuer den EU-Provider (z. B. Mistral-Large-3). Nur wirksam wenn aiProvider=azure_ai_inference.')
 param azureAiDeployment string = ''
+
+@description('Amazon-Bedrock-Runtime-Region fuer den Provider "bedrock". DSGVO: EU-Region waehlen (z. B. eu-central-1 Frankfurt). Nur wirksam wenn aiProvider=bedrock.')
+param bedrockRegion string = 'eu-central-1'
+
+@description('Amazon-Bedrock-Modell-/Inferenzprofil-ID fuer den Provider "bedrock", z. B. EU-Profil "eu.anthropic.claude-...". Nur wirksam wenn aiProvider=bedrock.')
+param bedrockModelId string = ''
+
+@description('Key-Vault-Secret-NAME des Bedrock-API-Keys (Bearer-Token). Der WERT wird NICHT hier gesetzt, sondern separat ins Key Vault gelegt (set-keyvault-secret.ps1); die Managed Identity liest ihn zur Laufzeit. Nur wirksam wenn aiProvider=bedrock.')
+param bedrockApiKeySecretName string = ''
+
+@description('Zwei-Modell-Split: guenstiges EU-Inferenzprofil fuer die Vorstufen (categorize/summary/tasks). LEER = alles laeuft auf bedrockModelId.')
+param bedrockModelIdFast string = ''
+
+@description('Prompt-Caching des statischen Wissensbasis-Blocks. DEFAULT false (gegen echtes Bedrock noch nicht verifiziert).')
+param bedrockPromptCache bool = false
 
 resource plan 'Microsoft.Web/serverfarms@2023-12-01' = {
   name: planName
@@ -165,6 +181,38 @@ resource functionApp 'Microsoft.Web/sites@2023-12-01' = {
           // Foundry-Deployment/Model fuer den EU-Provider, z. B. Mistral-Large-3.
           name: 'AZURE_AI_DEPLOYMENT'
           value: azureAiDeployment
+        }
+        {
+          // Amazon Bedrock (Provider 'bedrock'): Runtime-Region. Nur wirksam wenn
+          // AI_PROVIDER=bedrock; sonst vorbereitet gesetzt (nicht aktiv). DSGVO:
+          // EU-Region -> backend/config.py sperrt Nicht-EU-Region fail-closed.
+          name: 'BEDROCK_REGION'
+          value: bedrockRegion
+        }
+        {
+          // Bedrock-Modell-/Inferenzprofil-ID (z. B. eu.anthropic.claude-...).
+          name: 'BEDROCK_MODEL_ID'
+          value: bedrockModelId
+        }
+        {
+          // Key-Vault-Secret-NAME des Bedrock-API-Keys (Bearer). Der Key selbst
+          // kommt zur Laufzeit per Managed Identity aus dem Key Vault
+          // (backend.config.resolve_bedrock_key), NICHT als Klartext-App-Setting.
+          name: 'BEDROCK_API_KEY_SECRET_NAME'
+          value: bedrockApiKeySecretName
+        }
+        {
+          // Zwei-Modell-Split: guenstiges Modell fuer die Vorstufen
+          // (categorize/summary/tasks). LEER -> alles auf BEDROCK_MODEL_ID.
+          name: 'BEDROCK_MODEL_ID_FAST'
+          value: bedrockModelIdFast
+        }
+        {
+          // Prompt-Caching des statischen Wissensbasis-Blocks. Mailinhalte
+          // stehen im User-Turn und werden nie gecacht (CLAUDE.md Regel 7).
+          // DEFAULT AUS bis zum ersten verifizierten Bedrock-Live-Call.
+          name: 'BEDROCK_PROMPT_CACHE'
+          value: string(bedrockPromptCache)
         }
       ]
     }

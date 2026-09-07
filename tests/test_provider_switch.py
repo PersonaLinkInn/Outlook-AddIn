@@ -23,6 +23,11 @@ def _clean_provider_env(monkeypatch):
         "AZURE_AI_BASE_URL", "AZURE_AI_DEPLOYMENT", "AZURE_AI_KEY",
         "AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_DEPLOYMENT", "AZURE_OPENAI_KEY",
         "KEY_VAULT_URI", "LLM_KEY_SECRET_NAME",
+        "BEDROCK_REGION", "BEDROCK_MODEL_ID", "BEDROCK_API_KEY_SECRET_NAME",
+        "AWS_BEARER_TOKEN_BEDROCK",
+        # Cloud-Signale + Opt-in, damit die Fail-closed-Guards deterministisch sind.
+        "WEBSITE_SITE_NAME", "CONTAINER_APP_NAME", "KUBERNETES_SERVICE_HOST",
+        "ENVIRONMENT", "ALLOW_NON_EU_LLM",
     ):
         monkeypatch.delenv(name, raising=False)
 
@@ -44,7 +49,7 @@ def test_ai_provider_env_azure_ai_inference_routes_to_mistral_path(monkeypatch):
 
     monkeypatch.setattr(
         llm, "call_azure_ai_inference",
-        lambda cfg, system, user_msg, max_tokens=1200, timeout=90: "FOUNDRY_OK")
+        lambda cfg, system, user_msg, max_tokens=1200, timeout=90, **kw: "FOUNDRY_OK")
     monkeypatch.setattr(
         llm, "call_claude",
         lambda *a, **k: pytest.fail("falscher Zweig: anthropic wurde aufgerufen"))
@@ -82,6 +87,69 @@ def test_ai_provider_env_anthropic_routes_to_claude_path(monkeypatch):
     assert out == "CLAUDE_OK"
 
 
+def test_ai_provider_env_bedrock_routes_to_bedrock_path(monkeypatch):
+    """AI_PROVIDER=bedrock -> Bedrock-Pfad; Region/Modell/Key landen in der cfg."""
+    _clean_provider_env(monkeypatch)
+    monkeypatch.setenv("AI_PROVIDER", "bedrock")
+    monkeypatch.setenv("BEDROCK_REGION", "eu-central-1")
+    monkeypatch.setenv("BEDROCK_MODEL_ID", "eu.anthropic.claude-sonnet-4-6")
+    monkeypatch.setenv("AWS_BEARER_TOKEN_BEDROCK", "test-bedrock-token")
+
+    settings = load_settings()
+    assert settings.ai_provider == "bedrock"
+    cfg = settings.engine_cfg()
+    assert cfg["ai_provider"] == "bedrock"
+    assert cfg["bedrock_region"] == "eu-central-1"
+    assert cfg["bedrock_model_id"] == "eu.anthropic.claude-sonnet-4-6"
+    assert cfg["bedrock_api_key"] == "test-bedrock-token"
+
+    monkeypatch.setattr(
+        llm, "call_bedrock",
+        lambda cfg, system, user_msg, max_tokens=1200, timeout=90, **kw: "BEDROCK_OK")
+    monkeypatch.setattr(
+        llm, "call_claude",
+        lambda *a, **k: pytest.fail("falscher Zweig: anthropic wurde aufgerufen"))
+    monkeypatch.setattr(
+        llm, "call_azure_ai_inference",
+        lambda *a, **k: pytest.fail("falscher Zweig: azure_ai_inference"))
+
+    out = llm.llm_complete(cfg, "SYS", "USER")
+    assert out == "BEDROCK_OK"
+
+
+def test_bedrock_non_eu_region_blocked_in_cloud(monkeypatch):
+    """EU-Datenresidenz: Bedrock mit Nicht-EU-Region wird im Cloud-Betrieb
+    fail-closed abgelehnt; EU-Region ODER bewusstes Opt-in sind erlaubt."""
+    # Nicht-EU-Region + Cloud (WEBSITE_SITE_NAME) -> RuntimeError.
+    _clean_provider_env(monkeypatch)
+    monkeypatch.setenv("WEBSITE_SITE_NAME", "func-app")
+    monkeypatch.setenv("AI_PROVIDER", "bedrock")
+    monkeypatch.setenv("BEDROCK_REGION", "us-east-1")
+    with pytest.raises(RuntimeError):
+        load_settings()
+
+    # EU-Region -> erlaubt.
+    _clean_provider_env(monkeypatch)
+    monkeypatch.setenv("WEBSITE_SITE_NAME", "func-app")
+    monkeypatch.setenv("AI_PROVIDER", "bedrock")
+    monkeypatch.setenv("BEDROCK_REGION", "eu-central-1")
+    assert load_settings().bedrock_region == "eu-central-1"
+
+    # Nicht-EU-Region ABER bewusstes Opt-in -> erlaubt (dokumentierter Ausnahmefall).
+    _clean_provider_env(monkeypatch)
+    monkeypatch.setenv("WEBSITE_SITE_NAME", "func-app")
+    monkeypatch.setenv("AI_PROVIDER", "bedrock")
+    monkeypatch.setenv("BEDROCK_REGION", "us-east-1")
+    monkeypatch.setenv("ALLOW_NON_EU_LLM", "1")
+    assert load_settings().ai_provider == "bedrock"
+
+    # Nicht-EU-Region lokal (kein Cloud-Signal) -> Guard inaktiv, erlaubt.
+    _clean_provider_env(monkeypatch)
+    monkeypatch.setenv("AI_PROVIDER", "bedrock")
+    monkeypatch.setenv("BEDROCK_REGION", "us-east-1")
+    assert load_settings().ai_provider == "bedrock"
+
+
 def test_ai_provider_env_unset_defaults_to_anthropic(monkeypatch):
     """Ohne AI_PROVIDER greift weiterhin der Anthropic-Default (Fallback erhalten)."""
     _clean_provider_env(monkeypatch)
@@ -109,7 +177,7 @@ def test_dispatch_logs_provider_but_never_prompt_content(monkeypatch, caplog):
     monkeypatch.setenv("AZURE_AI_KEY", "SECRET-KEY-XYZ")
     monkeypatch.setattr(
         llm, "call_azure_ai_inference",
-        lambda cfg, system, user_msg, max_tokens=1200, timeout=90: "OK")
+        lambda cfg, system, user_msg, max_tokens=1200, timeout=90, **kw: "OK")
 
     cfg = load_settings().engine_cfg()
     with caplog.at_level("INFO", logger="engine.llm"):

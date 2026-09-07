@@ -17,7 +17,11 @@ param backendAudience = 'api://7a7936e4-a82c-4798-9cf4-47c81b0cc3dd'
 param llmKeySecretName = 'llm-api-key'
 
 // Optional: Object-ID des Deploy-Admins/-Gruppe fuer "Key Vault Secrets Officer".
-param secretsAdminObjectId = '2e6121f3-f03c-40d9-8491-6e41a752a2f9'
+// NICHT im Repo einchecken (Recon-Reduktion, Security-Fix 2026-08-25): die
+// Object-ID eines privilegierten Entra-Principals zur Deploy-Zeit uebergeben, z. B.
+//   az deployment sub create ... --parameters secretsAdminObjectId=$(az ad signed-in-user show --query id -o tsv)
+// Leer = Rollenzuweisung wird uebersprungen (roles.bicep: if !empty(...)).
+param secretsAdminObjectId = ''
 
 // WS-A (Frontend-Hosting): Object-ID des Deployers fuer "Storage Blob Data Contributor" auf dem $web-Konto
 // (keyless Upload via az ... --auth-mode login). Leer = secretsAdminObjectId wird verwendet (hier: derselbe Deployer).
@@ -37,3 +41,17 @@ param instanceMemoryMB = 2048
 param aiProvider = 'azure_ai_inference'
 param azureAiBaseUrl = 'https://personalink-resource.services.ai.azure.com/api/projects/personalink/openai/v1/'
 param azureAiDeployment = 'Mistral-Large-3'
+
+// ----- Amazon Bedrock (AWS) -- Alternativ-Provider, vorbereitet (nicht aktiv) -----
+// Aktivieren: oben aiProvider = 'bedrock' setzen, bedrockModelId auf ein EU-Inferenz-
+// profil (eu.anthropic.*) und den Bedrock-API-Key als Key-Vault-Secret 'bedrock-api-key'
+// ablegen (set-keyvault-secret.ps1). DSGVO: EU-Region ist Pflicht (Guard fail-closed).
+param bedrockRegion = 'eu-central-1'
+param bedrockModelId = ''
+param bedrockApiKeySecretName = 'bedrock-api-key'
+// Zwei-Modell-Split: guenstiges Modell fuer die Vorstufen (categorize/summary/
+// tasks). LEER = alles laeuft auf bedrockModelId (rueckwaertskompatibel).
+param bedrockModelIdFast = ''
+// Prompt-Caching des statischen Wissensbasis-Blocks: AUS, bis ein realer
+// Bedrock-Call den cachePoint bestaetigt hat (docs/Bedrock-Pivot-Plan.md).
+param bedrockPromptCache = false

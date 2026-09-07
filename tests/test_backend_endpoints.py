@@ -188,7 +188,7 @@ def test_tasks_stub(client, monkeypatch, mail_payload):
 # --------------------------------------------------------------------------- #
 # /style-profile (T15: Schreibstil aus gesendeten Mails; LLM gemockt)
 # --------------------------------------------------------------------------- #
-def fake_llm_style(cfg, system, user_msg, max_tokens=1200, timeout=90):
+def fake_llm_style(cfg, system, user_msg, max_tokens=1200, timeout=90, **kw):
     return '{"stil_profil": "- Anrede: Hallo [Name]\\n- Abschluss: Beste Gruesse"}'
 
 
@@ -323,7 +323,7 @@ def test_settings_uses_oid_claim_and_isolates_users(test_validator):
 # Fehler-/Backoff-Durchreichung
 # --------------------------------------------------------------------------- #
 def test_engine_429_passthrough(client, monkeypatch):
-    def fake_429(cfg, system, user_msg, max_tokens=1200, timeout=90):
+    def fake_429(cfg, system, user_msg, max_tokens=1200, timeout=90, **kw):
         raise urllib.error.HTTPError("u", 429, "Too Many", {}, None)
     monkeypatch.setattr(edraft, "llm_complete", fake_429)
     r = client.post("/draft", json={
@@ -336,7 +336,7 @@ def test_engine_429_passthrough(client, monkeypatch):
 
 def test_engine_runtime_error_maps_to_502(client, monkeypatch):
     """Engine-Konfigurationsfehler -> 502 engine_unavailable (generisch)."""
-    def boom(cfg, system, user_msg, max_tokens=1200, timeout=90):
+    def boom(cfg, system, user_msg, max_tokens=1200, timeout=90, **kw):
         raise RuntimeError("provider nicht konfiguriert")
     monkeypatch.setattr(edraft, "llm_complete", boom)
     r = client.post("/draft", json={

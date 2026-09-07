@@ -34,7 +34,7 @@ from .notifications import (accept_notifications, build_validation_response,
 
 from .auth import (InvalidTokenError, MissingScopeError, TokenValidator,
                    build_validator)
-from .config import Settings, load_settings
+from .config import Settings, in_cloud_runtime, load_settings
 from .errors import ApiError, error_response
 from .knowledge import load_knowledge
 from .schemas import (CategorizeRequest, CategorizeResponse, DraftRequest,
@@ -81,8 +81,11 @@ def call_engine(correlation_id: str, fn, *args, **kwargs):
                        "KI-Antwort konnte nicht verarbeitet werden.") from e
     except RuntimeError as e:
         # z. B. fehlende Provider-Konfiguration -- generische Meldung nach aussen.
+        # NUR den Exception-TYP loggen (kein voller Text): RuntimeError-Meldungen
+        # der Engine koennten Konfigurationsdetails tragen -- konsistent zum
+        # sonstigen Muster (type(exc).__name__). (Security-Fix 2026-08-25)
         log.warning("Engine Konfigurationsfehler cid=%s: %s",
-                    correlation_id, e)
+                    correlation_id, type(e).__name__)
         raise ApiError(502, "engine_unavailable",
                        "KI-Dienst ist nicht verfuegbar oder nicht konfiguriert.") from e
     except Exception as e:
@@ -135,32 +138,43 @@ def create_app(settings: Settings | None = None,
     cfg = settings.engine_cfg()
     knowledge = load_knowledge(settings.knowledge_path)
 
-    # API-Selbstbeschreibung nur lokal: unter Azure (WEBSITE_SITE_NAME setzt nur
-    # App Service/Functions) sind /docs, /redoc und /openapi.json abgeschaltet --
-    # die Function ist anonymous erreichbar und wuerde sonst ihr komplettes
-    # Schema oeffentlich machen.
+    # API-Selbstbeschreibung nur lokal: im Cloud-Betrieb sind /docs, /redoc und
+    # /openapi.json abgeschaltet -- die Function ist anonymous erreichbar und
+    # wuerde sonst ihr komplettes Schema oeffentlich machen. Cloud-Erkennung
+    # hostingunabhaengig (Security-Fix): auch Container/K8s, nicht nur App Service.
+    in_cloud = in_cloud_runtime()
+    # in_azure = NUR echtes Azure App Service/Functions (WEBSITE_SITE_NAME). Steuert
+    # die Azure-Storage-ABHAENGIGEN Features (Notification-Queue, Settings-Store) --
+    # bewusst NICHT hostingunabhaengig gemacht, damit ein Container ohne Storage
+    # beim Start nicht diese Ressourcen erwartet.
     in_azure = bool(os.environ.get("WEBSITE_SITE_NAME"))
     app = FastAPI(title="EmailAssistant Backend (WS-2)", version="1.0.0",
-                  docs_url=None if in_azure else "/docs",
-                  redoc_url=None if in_azure else "/redoc",
-                  openapi_url=None if in_azure else "/openapi.json")
+                  docs_url=None if in_cloud else "/docs",
+                  redoc_url=None if in_cloud else "/redoc",
+                  openapi_url=None if in_cloud else "/openapi.json")
     app.state.settings = settings
     app.state.validator = validator
     app.state.cfg = cfg
     app.state.knowledge = knowledge
     # Leere Wissensbasis im Cloud-Betrieb LAUT machen (T13): /draft groundet
     # dann ohne KB -- Guardrail 1 (Zeitzusagen NUR aus der KB) laeuft ins Leere.
-    if in_azure and not knowledge:
+    if in_cloud and not knowledge:
         log.error("WISSENSBASIS ist LEER (KNOWLEDGE_PATH=%s) -- /draft laeuft "
                   "ohne Faktenquelle. KNOWLEDGE_PATH-App-Setting setzen oder "
                   "wissensbasis.txt mitdeployen.", settings.knowledge_path)
 
     def current_engine_cfg() -> dict:
         """Engine-cfg mit Selbstheilung (T13): schlug die Key-Vault-Aufloesung
-        beim Start transient fehl (leerer Anthropic-Key), wird sie pro Request
-        erneut versucht -- die Resolver cachen nur ERFOLGE."""
+        beim Start transient fehl (leerer Key), wird sie pro Request erneut
+        versucht -- die Resolver cachen nur ERFOLGE. Gilt fuer alle Provider mit
+        laufzeit-aufgeloestem Key (Anthropic, Bedrock)."""
         c = app.state.cfg
-        if c.get("ai_provider") == "anthropic" and not c.get("anthropic_api_key"):
+        provider = c.get("ai_provider")
+        key_missing = (
+            (provider == "anthropic" and not c.get("anthropic_api_key"))
+            or (provider == "bedrock" and not c.get("bedrock_api_key"))
+        )
+        if key_missing:
             c = settings.engine_cfg()
             app.state.cfg = c
         return c

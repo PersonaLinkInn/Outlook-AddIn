@@ -111,7 +111,7 @@ class TokenValidator:
                 audience=self.audiences,
                 issuer=self.issuer,
                 leeway=self.leeway,
-                options={"require": ["exp", "nbf", "aud", "iss"]},
+                options={"require": ["exp", "nbf", "iat", "aud", "iss"]},
             )
         except jwt.PyJWTError as e:
             # Bewusst generische Meldung -> keine Token-Details nach aussen.

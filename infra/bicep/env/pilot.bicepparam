@@ -33,3 +33,17 @@ param instanceMemoryMB = 2048
 param aiProvider = 'azure_ai_inference'
 param azureAiBaseUrl = 'https://personalink-resource.services.ai.azure.com/api/projects/personalink/openai/v1/'
 param azureAiDeployment = 'Mistral-Large-3'
+
+// ----- Amazon Bedrock (AWS) -- Alternativ-Provider, vorbereitet (nicht aktiv) -----
+// Aktivieren: aiProvider = 'bedrock', bedrockModelId auf ein EU-Inferenzprofil
+// (eu.anthropic.*), Bedrock-API-Key als Key-Vault-Secret 'bedrock-api-key' ablegen.
+// DSGVO: EU-Region Pflicht (Guard fail-closed). AVV mit AWS in die AVV-Kette.
+param bedrockRegion = 'eu-central-1'
+param bedrockModelId = ''
+param bedrockApiKeySecretName = 'bedrock-api-key'
+// Zwei-Modell-Split: guenstiges Modell fuer die Vorstufen (categorize/summary/
+// tasks). LEER = alles laeuft auf bedrockModelId (rueckwaertskompatibel).
+param bedrockModelIdFast = ''
+// Prompt-Caching des statischen Wissensbasis-Blocks: AUS, bis ein realer
+// Bedrock-Call den cachePoint bestaetigt hat (docs/Bedrock-Pivot-Plan.md).
+param bedrockPromptCache = false

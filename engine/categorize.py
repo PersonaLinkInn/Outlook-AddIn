@@ -6,8 +6,9 @@ Vertrag (backend-api-design / POST /categorize):
 
 Leichtgewichtige Klassifikation (ohne Entwurf). Keine Secrets im Code.
 """
-from .llm import llm_complete
-from ._util import parse_json_block, sprach_hinweis
+from .llm import TIER_FAST, llm_complete
+from ._util import (INJECTION_GUARD, fence_untrusted, parse_json_block,
+                    sprach_hinweis)
 
 KATEGORIEN = ("erstanfrage", "bestandskunde", "reklamation", "lieferant",
               "spam", "sonstiges")
@@ -30,12 +31,12 @@ def categorize_mail(cfg, sender, subject, body, sprache="de"):
         "(z. B. 'angebot', 'photovoltaik', 'rechnung', 'garantie', 'storno'). "
         "'dringlichkeit'=hoch nur bei klaren Signalen (Totalausfall, 'dringend', "
         "kurzfristige Frist). Bei Werbung/Newsletter: kategorie=spam, "
-        "antwort_noetig=false. " + sprach_hinweis(sprache)
+        "antwort_noetig=false. " + sprach_hinweis(sprache) + INJECTION_GUARD
     )
-    user_msg = (f"Eingegangene E-Mail:\nVon: {sender}\nBetreff: {subject}\n\n"
-                f"{str(body)[:6000]}")
+    user_msg = fence_untrusted(body, sender=sender, subject=subject, limit=6000)
 
-    text = llm_complete(cfg, system, user_msg, max_tokens=400)
+    # Vorstufe -> guenstiges Modell (Zwei-Modell-Split, s. engine/llm.py).
+    text = llm_complete(cfg, system, user_msg, max_tokens=400, tier=TIER_FAST)
     parsed = parse_json_block(text)
 
     kategorie = str(parsed.get("kategorie", "sonstiges")).strip().lower()

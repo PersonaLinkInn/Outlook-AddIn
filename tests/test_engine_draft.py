@@ -20,10 +20,11 @@ def recording_fake(payload):
     """Fake-llm_complete, das den uebergebenen System-Prompt mitschneidet."""
     seen = {}
 
-    def _fake(cfg, system, user_msg, max_tokens=1200, timeout=90):
+    def _fake(cfg, system, user_msg, max_tokens=1200, timeout=90, **kw):
         seen["system"] = system
         seen["user"] = user_msg
         seen["max_tokens"] = max_tokens
+        seen["kwargs"] = kw          # u. a. cache_system_prefix (Prompt-Caching)
         return json.dumps(payload) if not isinstance(payload, str) else payload
 
     return _fake, seen
@@ -234,6 +235,54 @@ def test_reply_without_signature_keeps_full_text(monkeypatch):
     analyze_and_draft({}, KB, "k@x.de", "Anfrage", "Body")
     assert "SIGNATUR (VERBINDLICH)" not in seen["system"]
     assert "inkl. Anrede und Signatur" in seen["system"]
+
+
+# --------------------------------------------------------------------------- #
+# Prompt-Caching: WELCHER Teil des Prompts als cachebar markiert wird
+# (Pivot-Plan Entscheidung 3). Der Mailinhalt darf NIE darin stehen.
+# --------------------------------------------------------------------------- #
+def test_cache_prefix_is_static_head_without_mail_content(monkeypatch):
+    """Kleine Wissensbasis (RAG reicht sie unveraendert durch) -> der statische
+    Kopf wird als cachebar markiert: Rolle + Guardrails + Wissensbasis, endend
+    mit dem WISSENSBASIS-Ende. Mailinhalt und Stilprofil liegen dahinter."""
+    fake, seen = recording_fake(REPLY_PAYLOAD)
+    monkeypatch.setattr(edraft, "llm_complete", fake)
+    body = "GEHEIMER-MAILTEXT-XYZ"
+    analyze_and_draft({}, KB, "kunde@x.de", "Anfrage", body,
+                      stil_profil="Immer per Du.")
+    prefix = seen["kwargs"]["cache_system_prefix"]
+    assert prefix
+    # Muss ein echter Praefix des tatsaechlichen Prompts sein, sonst schneidet
+    # llm._bedrock_system_blocks (zu Recht) nicht.
+    assert seen["system"].startswith(prefix)
+    assert prefix.endswith("=== ENDE WISSENSBASIS ===\n")
+    assert KB in prefix
+    # Kern der Compliance-Zusage: nichts Mailbezogenes im cachebaren Teil.
+    assert body not in prefix
+    assert "Immer per Du." not in prefix
+
+
+def test_no_cache_prefix_when_rag_filtered_knowledge(monkeypatch):
+    """Grosse Wissensbasis -> RAG waehlt mailabhaengig aus, der Kopf ist dann
+    NICHT mehr requestunabhaengig -> kein Cache-Praefix."""
+    fake, seen = recording_fake(REPLY_PAYLOAD)
+    monkeypatch.setattr(edraft, "llm_complete", fake)
+    gross = "\n\n".join(
+        f"Abschnitt {i}: Thema {i} mit Details zu Montage, Speicher und Wartung "
+        f"sowie Hinweisen zur Foerderung und zum Ablauf im Fall {i}."
+        for i in range(80))
+    assert len(gross) > 6000        # ueber dem RAG-Budget -> Retrieval greift
+    analyze_and_draft({}, gross, "kunde@x.de", "Speicher", "Frage zum Speicher.")
+    assert seen["kwargs"]["cache_system_prefix"] == ""
+
+
+def test_improve_mode_has_no_cache_prefix(monkeypatch):
+    """improve kennt keine Wissensbasis -> nichts zu cachen."""
+    fake, seen = recording_fake({"varianten": [{"betreff": "B", "antwort": "A"}]})
+    monkeypatch.setattr(edraft, "llm_complete", fake)
+    analyze_and_draft({}, KB, "k@x.de", "s", "b", mode="improve",
+                      nutzer_text="Mein Text.")
+    assert seen["kwargs"].get("cache_system_prefix", "") == ""
 
 
 def test_token_budget_scales_with_length_and_variants(monkeypatch):
